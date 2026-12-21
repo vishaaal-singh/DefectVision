@@ -2,7 +2,7 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — An eight-image Bottle PatchCore CPU smoke run passed. Full fitting, calibration and held-out evaluation are pending.
+**Status** — Full Bottle PatchCore fitting on V100 and CPU portability passed. The 21 frozen validation images yielded image AUROC/AP 1.000 and pixel AUROC 0.9839/AP 0.6672. The validation-derived calibration candidate is saved. Final comparisons and held-out evaluation are pending.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
 
@@ -14,15 +14,28 @@ Run the synthetic checks without fitting or loading any weights from the reposit
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p test_evaluation.py -v
 ```
 
-The following command is for a future verified full Bottle run. Set $model to the trusted model.pt path with metadata.json alongside it and $digest to the lowercase model SHA-256 recorded at the source. Verify PADUM transfer and CPU portability first. Use a new output directory.
+The following command reproduces validation for the verified full Bottle run, PBS job 1200061. Set $model to the trusted model.pt path with metadata.json alongside it and $digest to the lowercase model SHA-256 recorded at the source. Verify PADUM transfer and CPU portability first. Use a new output directory on repeat runs. The retrieved artifact is at artifacts/phase7h-retrieved/full/model.pt with digest 63fe2ece4f482973f99f48fe1caf274d02ec48b645f2f78fc2531191652e8371.
 
 ```powershell
+$env:HF_HUB_OFFLINE = '1'
+$model = 'artifacts/phase7h-retrieved/full/model.pt'
+$digest = '63fe2ece4f482973f99f48fe1caf274d02ec48b645f2f78fc2531191652e8371'
 .\.venv\Scripts\python.exe -m scripts.evaluate $model --model-sha256 $digest --experiment-id BTL-PC-BASE-001 --split validation --output artifacts/evaluation/BTL-PC-BASE-001
 ```
 
-The evaluator rejects smoke metadata, incompatible fingerprints, incomplete fitting coverage and test requests. Bottle validation requires all 21 frozen rows. raw.npz contains ordered sample_ids, scores, labels, maps and masks. metrics.json includes threshold selection diagnostics. curves.png, images.png and examples.png show ranking curves, threshold sweeps, scores, confusion and localization. Heatmap colors are display-only.
+The evaluator rejects smoke metadata, incompatible fingerprints, incomplete fitting coverage and test requests. Bottle validation requires all 21 frozen rows. raw.npz contains ordered sample_ids, scores, labels, maps and masks. metrics.json includes threshold selection diagnostics. decisions.npz contains the image decisions and pixel masks reproduced from the reloaded calibration. curves.png, images.png and examples.png show ranking curves, threshold sweeps, scores, confusion, heatmaps, overlays and localization. Heatmap colors are scaled for display only.
 
-Image and pooled-pixel AUROC and average precision use raw values. Pixel metrics pool every 224 × 224 mask, including normal backgrounds. Each independent validation cutoff maximizes F1 using score >= cutoff and the smallest cutoff on ties. Missing classes make ranking metrics undefined by protocol and prevent threshold selection. Undefined ratios serialize as null. The [calibration contract](configs/calibration.schema.json) records thresholds and provenance. Use Calibration.load with independently computed model_sha256 and manifest_sha256, then apply(scores, maps) without refitting.
+Image and pooled-pixel AUROC and average precision use raw values. Pixel metrics pool every 224 × 224 mask, including normal backgrounds. Each independent validation cutoff maximizes F1 using score >= cutoff and the smallest cutoff on ties. Missing classes make ranking metrics undefined by protocol and prevent threshold selection. Undefined ratios serialize as null. The [calibration contract](configs/calibration.schema.json) records thresholds, validation metrics and provenance. Use Calibration.load with independently computed model_sha256 and manifest_sha256, then apply(scores, maps) without refitting.
+
+For repeated batch-1 CPU latency on the verified full artifact, use the same model digest and a fresh output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.benchmark_inference $model --model-sha256 $digest --experiment-id BTL-PC-BASE-001 --output artifacts/evaluation/BTL-PC-BASE-001-latency
+```
+
+The latency benchmark uses five warmup passes and two passes over the 21 validation images with four CPU threads. It records preprocessing, synchronized forward and end-to-end timings, including mean, median, population standard deviation and P95.
+
+The recorded run used all 209 normal fitting images with batch 8 and the verified v100env runtime. Full fitting took 38.971 s and the PBS job took 162 s. The calibration candidate uses image threshold 43.88007736206055 and pixel threshold 36.457489013671875, yielding validation image F1 1.0000 and pixel F1 0.6779. These thresholds are derived from validation; final selection awaits the planned comparisons. Use a separate output directory for any future experiment.
 
 ## Reproduce the PatchCore smoke run
 

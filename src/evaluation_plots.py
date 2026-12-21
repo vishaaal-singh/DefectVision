@@ -47,19 +47,24 @@ def plot_metrics(folder, labels, scores, masks, maps, calibration):
     plt.close(fig)
 
 
-def plot_examples(path, images, maps, masks, threshold):
+def plot_examples(path, images, maps, masks, threshold, sample_ids):
     predicted = classify(maps, threshold)
-    fig, axes = plt.subplots(len(images), 4, figsize=(10, 2.5 * len(images) + .7),
+    fig, axes = plt.subplots(len(images), 5, figsize=(12, 2.5 * len(images) + .7),
                              squeeze=False, layout="constrained")
     for i, image in enumerate(images):
         axes[i, 0].imshow(image)
+        axes[i, 0].set_ylabel(" / ".join(sample_ids[i].split("/")[-2:]))
         axes[i, 1].imshow(maps[i], cmap="inferno")
-        for j, values in enumerate((predicted[i], masks[i]), start=2):
+        axes[i, 2].imshow(image)
+        axes[i, 2].imshow(maps[i], cmap="inferno", alpha=.45)
+        for j, values in enumerate((predicted[i], masks[i]), start=3):
             axes[i, j].imshow(values, cmap="gray", vmin=0, vmax=1, interpolation="nearest")
-    for ax, name in zip(axes[0], ["Input", "Anomaly heatmap", "Predicted mask", "Ground truth"]):
+    for ax, name in zip(axes[0], ["Input", "Anomaly heatmap", "Overlay", "Predicted mask", "Ground truth"]):
         ax.set_title(name)
     for ax in axes.flat:
-        ax.axis("off")
+        ax.set(xticks=[], yticks=[])
+        for spine in ax.spines.values():
+            spine.set_visible(False)
     fig.suptitle("Validation • per-image heatmap colors for display only • masks use raw thresholds")
     fig.savefig(path, dpi=130)
     plt.close(fig)

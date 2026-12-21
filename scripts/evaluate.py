@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import platform
+from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import torch
 
 from src.calibration import Calibration
 from src.dataset import MEAN, STD, OUT, ROOT, SIZE, REFERENCE
-from src.evaluation import (image_metrics, pixel_metrics, select_image_threshold,
+from src.evaluation import (classify, image_metrics, pixel_metrics, select_image_threshold,
                             select_pixel_threshold, validation_only)
 from src.evaluation_plots import plot_examples, plot_metrics
 from src.patchcore import CONFIG, config, partition, reload_model
@@ -32,7 +33,7 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
-def patchcore_inputs(args):
+def load_patchcore_inputs(args):
     validation_only(args.split)
     meta = json.loads(args.artifact.with_name("metadata.json").read_text())
     if meta["smoke"] is not False or meta["algorithm"] != "PatchCore":
@@ -62,12 +63,27 @@ def patchcore_inputs(args):
     if (ids != meta["fit_ids"] or len(set(ids)) != REFERENCE[category][0]
             or len(data) != count or len({r["sample_id"] for r in data.rows}) != count):
         raise ValueError("Incomplete or duplicate manifest coverage")
+    if args.experiment_id == "BTL-PC-BASE-001":
+        expected_counts = {"good": 5, "broken_large": 5, "broken_small": 6, "contamination": 5}
+        if category != "bottle" or Counter(r["defect_type"] for r in data.rows) != expected_counts:
+            raise ValueError("Unexpected Bottle validation inventory")
+        if (meta["embeddings"] != [163856, 1536] or meta["bank"] != [16385, 1536]
+                or meta["dtype"] != "torch.float32" or meta["bank_bytes"] != 100669440):
+            raise ValueError("Unexpected full Bottle embedding or bank geometry")
     with args.artifact.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != args.model_sha256:
             raise ValueError("Model fingerprint mismatch")
     model, embedded = reload_model(args.artifact, args.device)
     if embedded != cfg or model.memory_bank.shape != (int(len(ids) * 784 * cfg["ratio"]), 1536):
         raise ValueError("Checkpoint metadata mismatch")
+
+    return data, model, dict(algorithm=meta["algorithm"], category=category,
+                             model_sha256=args.model_sha256, manifest_sha256=fingerprint,
+                             experiment_id=args.experiment_id)
+
+
+def patchcore_inputs(args):
+    data, model, identity = load_patchcore_inputs(args)
 
     @torch.inference_mode()
     def predict(tensor):
@@ -76,9 +92,7 @@ def patchcore_inputs(args):
             raise ValueError("Unexpected anomaly map geometry")
         return result.pred_score.item(), result.anomaly_map[0, 0].cpu().numpy()
 
-    return data, predict, dict(algorithm=meta["algorithm"], category=category,
-                               model_sha256=args.model_sha256, manifest_sha256=fingerprint,
-                               experiment_id=args.experiment_id)
+    return data, predict, identity
 
 
 def evaluate(data, predict, identity, folder):
@@ -106,11 +120,12 @@ def evaluate(data, predict, identity, folder):
     pixel = select_pixel_threshold(masks, maps, split="validation")
     versions = {p: version(p) for p in ("numpy", "scikit-learn", "torch", "torchvision",
                                         "anomalib", "timm", "pillow", "matplotlib")}
-    calibration = Calibration(**identity, sample_count=len(rows), image_threshold=image["threshold"],
-                              pixel_threshold=pixel["threshold"], versions=versions | {"python": platform.python_version()})
     metrics = dict(image=image_metrics(labels, scores, image["threshold"]),
                    pixel=pixel_metrics(masks, maps, pixel["threshold"]),
                    selection=dict(image=image, pixel=pixel))
+    calibration = Calibration(**identity, sample_count=len(rows), image_threshold=image["threshold"],
+                              pixel_threshold=pixel["threshold"], versions=versions | {"python": platform.python_version()},
+                              validation_metrics=metrics)
     folder.mkdir(parents=True, exist_ok=False)
     np.savez_compressed(folder / "raw.npz", sample_ids=[r["sample_id"] for r in rows],
                         labels=labels, scores=scores, masks=masks, maps=maps)
@@ -118,10 +133,20 @@ def evaluate(data, predict, identity, folder):
     plot_metrics(folder, labels, scores, masks, maps, calibration)
     indices, images = zip(*examples.values())
     plot_examples(folder / "examples.png", images, maps[list(indices)], masks[list(indices)],
-                  calibration.pixel_threshold)
+                  calibration.pixel_threshold, [rows[i]["sample_id"] for i in indices])
     calibration.save(folder / "calibration.json")
+    restored = Calibration.load(folder / "calibration.json", model_sha256=identity["model_sha256"],
+                                manifest_sha256=identity["manifest_sha256"])
+    decisions, binary_maps = restored.apply(scores, maps)
+    np.testing.assert_array_equal(decisions, classify(scores, image["threshold"]))
+    np.testing.assert_array_equal(binary_maps, classify(maps, pixel["threshold"]))
+    if restored.validation_metrics != metrics:
+        raise ValueError("Calibration metrics changed on reload")
+    np.savez_compressed(folder / "decisions.npz", sample_ids=[r["sample_id"] for r in rows],
+                        decisions=decisions, masks=binary_maps)
 
 
 if __name__ == "__main__":
     options = parse_args()
+    torch.set_num_threads(4)
     evaluate(*patchcore_inputs(options), options.output)

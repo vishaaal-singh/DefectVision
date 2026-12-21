@@ -28,6 +28,7 @@ class Calibration:
     comparison: str = ">="
     schema_version: int = 1
     created_utc: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    validation_metrics: dict | None = None
 
     def __post_init__(self):
         validation_only(self.split)
@@ -46,15 +47,22 @@ class Calibration:
                 raise ValueError("Invalid SHA-256")
         for threshold in (self.image_threshold, self.pixel_threshold):
             classify([0.], threshold)
+        if self.validation_metrics is not None:
+            if set(self.validation_metrics) != {"image", "pixel", "selection"}:
+                raise ValueError("Invalid validation metrics")
+            json.dumps(self.validation_metrics, allow_nan=False)
 
     def save(self, path):
+        payload = asdict(self)
+        if self.validation_metrics is None:
+            payload.pop("validation_metrics")
         with Path(path).open("x", encoding="utf-8") as stream:
-            json.dump(asdict(self), stream, indent=2, allow_nan=False)
+            json.dump(payload, stream, indent=2, allow_nan=False)
 
     @classmethod
     def load(cls, path, *, model_sha256, manifest_sha256):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if set(data) != set(cls.__dataclass_fields__):
+        if set(data) | {"validation_metrics"} != set(cls.__dataclass_fields__):
             raise ValueError("Unexpected calibration fields")
         data["resolution"] = tuple(data["resolution"])
         result = cls(**data)

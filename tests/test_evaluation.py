@@ -109,9 +109,10 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(metrics["pixel"]["iou"], 1)
             path = folder / "calibration.json"
             schema = json.loads(Path("configs/calibration.schema.json").read_text())
-            self.assertEqual(set(json.loads(path.read_text())), set(schema["required"]))
+            self.assertEqual(set(json.loads(path.read_text())), set(schema["required"]) | {"validation_metrics"})
             hashes = {k: v for k, v in IDENTITY.items() if k.endswith("sha256")}
             cal = Calibration.load(path, **hashes)
+            self.assertEqual(cal.validation_metrics, metrics)
             self.assertEqual((cal.image_threshold, cal.pixel_threshold), (7, 3))
             with self.assertRaisesRegex(ValueError, "resolution"):
                 cal.apply([1], np.zeros((1, 32, 32)))

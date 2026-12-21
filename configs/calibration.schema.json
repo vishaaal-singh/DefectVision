@@ -81,6 +81,16 @@
         "minLength": 1
       }
     },
+    "validation_metrics": {
+      "type": "object",
+      "required": ["image", "pixel", "selection"],
+      "additionalProperties": false,
+      "properties": {
+        "image": {"type": "object"},
+        "pixel": {"type": "object"},
+        "selection": {"type": "object"}
+      }
+    },
     "created_utc": {
       "type": "string",
       "format": "date-time"

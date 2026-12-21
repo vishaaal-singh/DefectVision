@@ -1,6 +1,6 @@
 # Experiment registry
 
-Local CPU diagnostics completed. No full baseline or held-out evaluation.
+Local CPU diagnostics, GPU smoke, full Bottle PatchCore fitting, CPU artifact portability and validation evaluation completed. Held-out evaluation pending.
 
 ## BTL-PC-CPU-FEAS-001 · 2026-12-21 · Completed
 
@@ -27,17 +27,41 @@ Strict GPU reload had zero score and map differences. For validation image bottl
 - Diagnostic only. Bottle PatchCore, pretrained wide_resnet50_2, layer2/3, 224 square, seed 42, batch 1, ratio 0.10, nine support neighbours. Frozen Bottle CSV SHA-256 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb.
 - Windows 11, i5-1135G7, four torch threads. Python 3.11.9, torch 2.6.0+cpu, torchvision 0.21.0+cpu, Anomalib 2.1.0, timm 1.0.32.
 - Eight normal images produced 6,272 patches and a finite 627 × 1,536 bank. Fit including setup 3.789 s. CPU reload reproduced the checked score and map exactly. Five validation forwards took 119.99–143.59 ms each. Details in PROJECT_LOG.md.
-- No threshold, normalization of scores, performance metrics or model selection. Small subset and unverified GPU portability limit interpretation.
+- No threshold, normalization of scores, performance metrics or model selection. Small subset limits interpretation; the later GPU smoke artifact passed CPU portability.
 - Local outputs under artifacts/patchcore/bottle/smoke/ include model.pt, metadata.json, validation/ and single/.
 
 ## BTL-PC-BASE-001 (formerly reserved as BTL-PC-001, December 21, 2026)
 
-- Status and execution date — Pending
+- Status and execution date — Fitting, portability and validation passed on Dec 22. First submission 1200056 exited before fitting (Bash empty-array expansion under nounset). Repaired and explicitly authorized replacement 1200061 started on V100 at 00:45:18 IST, completed in 162 s with exit 0.
 - Algorithm and category — Anomalib PatchCore on Bottle
-- Proposed configuration — frozen ImageNet WideResNet-50-2, layer2/3, 224 × 224, batch 8, 9 neighbours, coreset 0.10
+- Configuration — frozen ImageNet WideResNet-50-2, layer2/3, 224 × 224, float32, batch 8, 9 neighbours, coreset 0.10, two fitting threads. Model source b6841ced433349d800f25e7e98de68059df106a6 and corrected launcher 88dfaa7.
 - Seed — 42
-- Split — frozen Bottle manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb. All 209 train/good samples planned. Proposed verified V100 runtime, one V100 32 GB, two CPUs, 12 GB host RAM and 30 minutes in debug. Authorization and actual job ID pending.
-- Thresholds — separate image and pixel maximum validation F1 across unique raw scores, including equality and choosing the lowest tied threshold.
-- Detection, localization and computational metrics — Not measured
-- Artifacts — None
-- Limitations — V100 runtime verified by PBS job 1200035 (CUDA matrix product and imports). Full model fitting remains pending. Held-out subset will differ from official benchmark.
+- Split — frozen Bottle manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb. All 209 train/good samples matched manifest order. Validation only: 5 good, 5 broken_large, 6 broken_small and 5 contamination.
+- Compute — v100env, Tesla V100 32 GB, driver 550.90.07, Python 3.11.18, torch 2.6.0+cu118, torchvision 0.21.0+cu118, CUDA 11.8, Anomalib 2.1.0, timm 1.0.32. Requested one GPU, two CPUs, 12 GB host RAM and 30 minutes in debug. Queue wait 1 s, actual walltime 162 s.
+- Fit — [163856,1536] embeddings, [163856,296] projected, finite [16385,1536] CUDA bank (100,669,440 bytes). Setup 2.503 s, collection 14.130 s, projection 0.147 s, selection 22.190 s, total 38.971 s. CUDA peak allocated 1,705,401,856 bytes and reserved 1,872,756,736 bytes; PBS host memory 1,116,932 KB.
+- Portability — same full artifact SHA-256 63fe2ece4f482973f99f48fe1caf274d02ec48b645f2f78fc2531191652e8371 (200,371,418 bytes). GPU score 66.50045776367188, CPU 66.5005874633789. Absolute score delta 0.00012969970703125, maximum map delta 0.0012590885162353516, mean 0.00013938658230472356. Both passed atol 0.001 plus rtol 0.0001.
+- Validation thresholds — image 43.88007736206055 and pixel 36.457489013671875, maximum validation F1 across unique raw values, equality positive and lowest threshold on ties. Reloaded calibration reproduced every decision and mask.
+
+| Validation metric | Image | Pixel |
+|---|---:|---:|
+| AUROC | 1.0000 | 0.983893 |
+| Average precision | 1.0000 | 0.667232 |
+| Precision | 1.0000 | 0.576637 |
+| Recall | 1.0000 | 0.822424 |
+| F1 | 1.0000 | 0.677941 |
+| Accuracy | 1.0000 | 0.964720 |
+| FPR | 0.0000 | 0.028551 |
+| FNR | 0.0000 | 0.177576 |
+| IoU | 1.0000 | 0.512792 |
+| TP / TN / FP / FN | 16 / 5 / 0 / 0 | 39126 / 977396 / 28726 / 8448 |
+
+CPU inference (Windows, i5-1135G7, Python 3.11.9, torch 2.6.0+cpu, four threads, batch 1; five warmups, 42 measured passes, two cycles over validation). Second run without concurrent validation checks is the reported benchmark.
+
+| Latency (ms) | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| Preprocessing | 23.108 | 22.960 | 2.144 | 27.595 |
+| Forward | 346.526 | 345.693 | 20.699 | 375.668 |
+| End-to-end | 369.661 | 368.088 | 21.927 | 403.573 |
+
+- Artifacts — artifacts/phase7h-retrieved/full/ (model, metadata, lock, fingerprints and GPU prediction), artifacts/evaluation/BTL-PC-BASE-001/ (raw arrays, decisions, metrics, calibration, plots), and artifacts/evaluation/BTL-PC-BASE-001-latency-repeat/ (latency samples). All ignored by Git.
+- Limitations — validation-derived calibration candidate based on only 21 images. Image detection separated the validation classes; pixel masks still show over- and under-localization. Held-out metrics have not been measured. The held-out subset differs from the published full-test benchmark. Repeated GPU latency was not measured. Final model selection awaits planned comparisons.
