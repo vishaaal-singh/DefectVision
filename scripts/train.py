@@ -13,7 +13,34 @@ import numpy as np
 import torch
 from PIL import Image
 
-from src.patchcore import CONFIG, config, fit, infer, partition, reload_model
+from src.patchcore import CONFIG, config, fit, infer, partition, reload_model, sync
+
+
+def timed_gpu_fit(cfg):
+    from anomalib.models.components.sampling.k_center_greedy import SparseRandomProjection
+
+    timing = {}
+    original_fit = SparseRandomProjection.fit
+    original_transform = SparseRandomProjection.transform
+
+    def start_projection(self, embedding):
+        sync(cfg["device"])
+        timing["start"] = perf_counter()
+        return original_fit(self, embedding)
+
+    def transform(self, embedding):
+        projected = original_transform(self, embedding)
+        sync(cfg["device"])
+        timing["seconds"] = perf_counter() - timing["start"]
+        timing["shape"] = list(projected.shape)
+        return projected
+
+    with patch.object(SparseRandomProjection, "fit", start_projection), \
+         patch.object(SparseRandomProjection, "transform", transform):
+        model, meta = fit(cfg)
+    meta.update(projected=timing["shape"], projection_s=timing["seconds"],
+                sampling_s=meta["coreset_s"] - timing["seconds"])
+    return model, meta
 
 
 def full_cpu(cfg):
@@ -60,6 +87,7 @@ def main():
     parser.add_argument("--allow-full-cpu", action="store_true")
     for name in ("category", "device", "root", "manifests", "output"):
         parser.add_argument("--" + name)
+    parser.add_argument("--threads", type=int)
     args = vars(parser.parse_args())
     smoke = args.pop("smoke")
     cpu = args["allow_full_cpu"]
@@ -79,7 +107,12 @@ def main():
         verify()
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
-    model, meta = full_cpu(cfg) if cpu else fit(cfg)
+    if cpu:
+        model, meta = full_cpu(cfg)
+    elif cfg["device"] == "cuda":
+        model, meta = timed_gpu_fit(cfg)
+    else:
+        model, meta = fit(cfg)
     meta["config_sha256"] = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     if cfg["device"] == "cuda":
         torch.cuda.synchronize()
@@ -103,11 +136,21 @@ def main():
             restored, embedded = reload_model(artifact, cfg["device"])
             if embedded != cfg or list(restored.memory_bank.shape) != meta["bank"]:
                 raise ValueError("Reloaded configuration or bank differs")
-            other, other_raw, _ = infer(restored, image)
+            other, other_raw, latency = infer(restored, image)
         meta["reload"] = dict(sample=row["sample_id"], score_delta=abs(score-other),
                               max_map_delta=float(np.abs(raw-other_raw).max()), atol=1e-6, rtol=0)
         np.testing.assert_allclose(score, other, atol=1e-6, rtol=0)
         np.testing.assert_allclose(raw, other_raw, atol=1e-6, rtol=0)
+        if smoke and cfg["device"] == "cuda":
+            if row["sample_id"] != "bottle/test/broken_large/004":
+                raise ValueError("Unexpected fixed validation probe")
+            gpu = out / "gpu"
+            gpu.mkdir(exist_ok=False)
+            np.save(gpu / "map_0.npy", other_raw)
+            (gpu / "predictions.json").write_text(json.dumps([
+                dict(sample_id=row["sample_id"], score=other, latency_ms=latency,
+                     shape=list(other_raw.shape), finite=True, map_file="map_0.npy")
+            ], indent=2))
     (out / "metadata.json").write_text(json.dumps(meta, indent=2))
     print(meta)
 

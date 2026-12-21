@@ -20,20 +20,22 @@ if [[ "$STAGE" == probe ]]; then
 fi
 export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
 export DEFECTVISION_COMMIT="$(cat COMMIT)"
-export OMP_NUM_THREADS=4
+export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+export PYTHONUNBUFFERED=1
 "$py" -m pip check
-"$py" -m hpc.verify_gpu
 case "$STAGE" in
-    verify) exit 0 ;;
+    verify) "$py" -m hpc.verify_gpu; exit 0 ;;
     smoke) flags=(--smoke); mode=smoke ;;
     baseline) flags=(); mode=full ;;
     *) exit 2 ;;
 esac
 output="artifacts/$PBS_JOBID"
 run="$output/bottle/$mode"
-"$py" -m scripts.train "${flags[@]}" --device cuda --output "$output"
-"$py" -m scripts.predict "$run/model.pt" --device cuda \
-    --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
+"$py" -m scripts.train "${flags[@]}" --device cuda --threads 2 --output "$output"
+if [[ "$STAGE" == baseline ]]; then
+    "$py" -m scripts.predict "$run/model.pt" --device cuda \
+        --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
+fi
 "$py" -m pip freeze > "$run/linux.lock"
 cd "$run"
 sha256sum model.pt metadata.json linux.lock gpu/map_0.npy gpu/predictions.json > SHA256SUMS
