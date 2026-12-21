@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 3 complete on 2026-12-21. Verified manifests contain 749 fit, 91 validation and 267 held-out images. Four tests passed. No model fitting, final evaluation or jobs. Next proposed work is a Bottle feature extraction smoke test after approval. PreferenceRank path remains unavailable.
+Phase 4 complete on 2026-12-21. Shared loader and frozen Bottle CNN diagnostic verified. Seven tests passed. No anomaly fitting, final evaluation or jobs. Next proposed work is a small Bottle PatchCore fitting smoke test after approval. PreferenceRank scripts remain unavailable.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -134,3 +134,40 @@ Use separate per-category manifest datasets filtered to fit and validation and p
 Proposed loader owns geometry and ImageNet normalization once (mean 0.485/0.456/0.406, std 0.229/0.224/0.225), with pre_processor=False. Smoke check ends before normalization. Disable built-in postprocessing with post_processor=False and capture raw pred_score and anomaly_map before validation-only normalization or thresholds. Keep ranking metrics on raw outputs. No model instantiated.
 
 No unresolved data errors or baseline changes. No PreferenceRank path supplied, infrastructure review pending and no jobs submitted. Next decision is approval for Bottle feature checks and access to the prior scripts.
+
+## Phase 4 · 2026-12-21 · Pretrained CNN diagnostic
+
+**Complete** — Added src/dataset.py, scripts/features.py and tests/test_features.py. Consolidated tests/test_batches.py around the reusable loader. Updated README and this log. Local commit subject "Verify frozen Bottle CNN activations and PatchCore embedding shapes". No anomaly experiment or registry entry.
+
+Reviewed installed Anomalib 2.1.0 PatchcoreModel, TimmFeatureExtractor, KCenterGreedy and timm 1.0.32 resnet config using Select-String and timm.get_pretrained_cfg. Ran .venv/Scripts/python.exe -c with hf_hub_download as in README. Official timm/wide_resnet50_2.racm_in1k model.safetensors revision 30f73aceaaa1911830a9795b83ab1908dba18719, 275835296 bytes cached outside Git. Anonymous access and Windows symlink warnings did not block caching. With HF_HUB_OFFLINE=1 ran python -m scripts.features and python -m unittest discover -s tests -v via the venv interpreter. No random fallback. Existing timm deprecation warning remains.
+
+Shared loader uses RGB conversion, bilinear 224 square resize, float32 scaling and one ImageNet normalization. Masks use nearest neighbour and boolean conversion. Disable future model preprocessing. Only normal Bottle train/good/000.png and 001.png entered the extractor. The regression suite checks validation collation separately. No test inference. Get-FileHash manifests/SHA256SUMS matched Phase 3.
+
+### Measurements
+
+Local i5-1135G7 CPU, four torch threads, one image per pass. Cached PatchcoreModel setup including eval and freezing took 2.196 s. The timm features-only extractor through layer3 has 24,862,528 parameters, zero trainable. Used torch.inference_mode without optimization. perf_counter around feature_extractor only excluded preprocessing, pooling, alignment and plotting. First call 317.319 ms, second warmed call 190.884 ms. Single observations on different inputs provide a smoke check only.
+
+All tensors CPU float32. Input [1,3,224,224], layer2 [1,512,28,28], layer3 [1,1024,14,14]. Raw pre-pooling statistics with population standard deviation, no NaN or infinity.
+
+| Image | Layer | Min | Max | Mean | Std |
+|---|---|---:|---:|---:|---:|
+|000|2|0|34.68559|1.64195|2.71571|
+|000|3|0|40.99158|0.87149|1.90778|
+|001|2|0|32.21786|1.63940|2.70882|
+|001|3|0|46.78194|0.86895|1.91082|
+
+Called installed feature_pooler (3×3 average, stride 1, padding 1), generate_embedding (bilinear layer3 alignment to layer2 grid, default align_corners=False, concatenate channels in layer order) and reshape_embedding (NCHW to NHWC then flatten batch and spatial axes). Both measured grids [1,1536,28,28] and matrices [784,1536] matched expectations. Skipped detector forward entirely. Local artifacts/features/diagnostic.json records precise values. activations.png shows sample 000 and the top three channels per layer by spatial mean, stable ties and independent scaling. These are intermediate responses without anomaly scores.
+
+### Theoretical storage
+
+209 × 784 = 163856 rows. Floor the ratio times this count as in KCenterGreedy, then multiply by 1536 × 4 bytes. Embedding payload only, excluding workspace and model. No peak RAM or VRAM measurement.
+
+| Fraction | Rows | Bytes |
+|---|---:|---:|
+|1|163856|1006731264|
+|0.01|1638|10063872|
+|0.05|8192|50331648|
+|0.10|16385|100669440|
+|0.20|32771|201345024|
+
+Seven tests passed covering normalization, dtype, split filtering, collation, frozen eval mode, finite features, embedding shapes, empty memory bank and prior leakage checks. No full bank, sampling, scoring or jobs. Next decision is whether to authorize a small fitting smoke test. Obtain PreferenceRank location before reviewing infrastructure and verify PADUM before full fitting.

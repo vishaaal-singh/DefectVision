@@ -1,41 +1,38 @@
-"""Exercise installed Anomalib collation with no model or final test inputs."""
-import csv
+"""Exercise the shared loader without any final test inputs."""
 import unittest
 
 import torch
-from anomalib.data import ImageBatch, ImageItem
+from anomalib.data import ImageBatch
 from PIL import Image
-from torch.utils.data import DataLoader
-from torchvision.transforms.functional import pil_to_tensor
+from torch.utils.data import DataLoader, Subset
 
-from scripts.splits import OUT, REFERENCE, ROOT
-
-
-def sample(row):
-    if row["split"] not in {"fit", "validation"}:
-        raise ValueError("Restricted to fit and validation")
-    path = ROOT / row["image_path"]
-    with Image.open(path) as im:
-        image = pil_to_tensor(im.convert("RGB").resize((224, 224), Image.Resampling.BILINEAR))
-    mask = torch.zeros((224, 224), dtype=torch.bool)
-    if row["mask_path"]:
-        with Image.open(ROOT / row["mask_path"]) as im:
-            mask = pil_to_tensor(im.resize((224, 224), Image.Resampling.NEAREST))[0] > 0
-    return ImageItem(image=image.float() / 255, gt_label=int(row["label"]),
-                     gt_mask=mask, image_path=str(path), mask_path=row["mask_path"])
+from src.dataset import ManifestDataset, REFERENCE, preprocess
 
 
 class BatchTests(unittest.TestCase):
+    def test_normalization(self):
+        image = preprocess(Image.new("L", (17, 19), 128))
+        self.assertEqual(image.dtype, torch.float32)
+        mean = torch.tensor([.485, .456, .406])
+        std = torch.tensor([.229, .224, .225])
+        expected = ((128 / 255 - mean) / std)[:, None, None]
+        torch.testing.assert_close(image, expected.expand(3, 224, 224))
+
+    def test_filter(self):
+        fit = ManifestDataset("bottle", "fit")
+        val = ManifestDataset("bottle", "validation")
+        self.assertEqual((len(fit), len(val)), (209, 21))
+        self.assertTrue(all(r["image_path"].startswith("bottle/train/good/") for r in fit.rows))
+        self.assertTrue(all(r["split"] == "validation" for r in val.rows))
+        with self.assertRaises(ValueError):
+            ManifestDataset("bottle", "test")
+
     def test_collate(self):
         for category in REFERENCE:
-            with (OUT / f"{category}.csv").open() as f:
-                rows = list(csv.DictReader(f))
             for split in ("fit", "validation"):
-                selected = [r for r in rows if r["split"] == split]
-                if split == "fit":
-                    selected = selected[:2]
-                loader = DataLoader([sample(r) for r in selected], batch_size=8,
-                                    collate_fn=ImageBatch.collate)
+                dataset = ManifestDataset(category, split)
+                selected = Subset(dataset, [0, 1]) if split == "fit" else dataset
+                loader = DataLoader(selected, batch_size=8, collate_fn=dataset.collate_fn)
                 for batch in loader:
                     self.assertIsInstance(batch, ImageBatch)
                     n = len(batch.image)

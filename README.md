@@ -2,7 +2,7 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — Verified Bottle, Metal Nut and Screw manifests. No fitted models or performance results yet.
+**Status** — Frozen manifests and Bottle pretrained feature extraction verified. No fitted anomaly detector or evaluation results yet.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
 
@@ -34,6 +34,21 @@ Get-FileHash manifests/SHA256SUMS
 Each category CSV in manifests/ uses paths relative to data/mvtec_ad/. Labels are 0 for good and 1 for defective. An empty mask_path means generate an all-zero mask. Only train/good enters fit. Each category starts a Python 3.11 RNG at seed 42. In sorted test type order, shuffle sorted paths within each type including good. Allocate the nearest quarter to validation (ties up, at least one per side for groups of two or more, singleton to test). The rest form the held-out test.
 
 Generation rejects changed files and cross-partition SHA-256 duplicates. Investigate differences before any replacement. See [counts](manifests/summary.csv) and [fingerprints](manifests/SHA256SUMS). The local artifacts/eda/ directory contains summary.json, composition.png and examples.png. Area statistics use defective validation images only. Held-out scores will cover a subset of the official benchmark.
+
+## Reproduce the CPU feature diagnostic
+
+After setup and data verification, cache the [timm ImageNet weights](https://huggingface.co/timm/wide_resnet50_2.racm_in1k) once (276 MB). Use a fresh PowerShell session in the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -c "from huggingface_hub import hf_hub_download; hf_hub_download('timm/wide_resnet50_2.racm_in1k','model.safetensors',token=False)"
+$env:HF_HUB_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m scripts.features
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The offline flag enables the cached feature test. Check the weight revision against the Phase 4 log if reproducing later. The diagnostic reads two normal Bottle fitting images one at a time. See artifacts/features/diagnostic.json and activations.png. Each channel is independently scaled. Bright regions indicate stronger intermediate CNN responses and carry no defect classification.
+
+Use src.dataset.preprocess for both dataset and future single-image inputs. Keep Anomalib pre_processor=False for these normalized tensors. ManifestDataset accepts category, split and optional dataset root and manifests directory. Test access is disabled by default.
 
 ## Local data
 
