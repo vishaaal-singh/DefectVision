@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 7 paused at the queue on 2026-12-21. SSH, PBS, remote staging and Python 3.11 venv verified. Driver probe 1198897 remains queued. One monitoring connection timed out and retry confirmed Q. GPU diagnostic and full Bottle baseline pending. No threshold selection or held-out inference. Resume with qstat -xf 1198897.
+Phase 8A local evaluation infrastructure complete on 2026-12-21. All 18 tests passed. Phase 7 remains queued at driver probe 1198897. No full fit, operational calibration or held-out inference. Resume with qstat -xf 1198897.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -234,3 +234,21 @@ User refreshed the allocation manager login. Confirmed project membership and ba
 Created isolated Linux environment with python3.11 -m venv .venv. Python 3.11.11, pip 22.3.1, empty-environment pip check clean. No CUDA wheel selected yet. Login node package hosts timed out. About 14.8 GiB below scratch soft limit after staging. Next verify the driver before choosing official wheels and transferring any offline wheelhouse.
 
 Authorized driver-only probe 1198897 submitted with qsub, STAGE=probe, joined output, software=PYTHON, one chunk, two CPUs, one GPU, 4 GB host RAM and five minutes walltime. PBS qtime 2026-12-21 14:09:29 cluster clock. qstat -xf reported Q, insufficient free nodes. No start, exit status, elapsed time, actual GPU or driver observed yet. Expected log dvprobe.o1198897 in the remote working directory. This is separate from the diagnostic and full baseline. No GPU fitting jobs submitted. Next check qstat -xf 1198897 and its log before any resubmission. No user decision on fitting required until environment and probe verification. Request separate approval for the eight-image GPU smoke job, then report full resource proposal and obtain approval only after smoke success. No threshold, final inference or portability claims.
+
+### Phase 7C · 2026-12-21 · Alternative GPU request blocked
+
+User authorized the prior Skylake GPU target as an alternative. Checked qstat and pbsnodes. qalter accepted the node change for probe 1198897, but qmove to the standard queue repeatedly failed at the project job cap. Restored the original node selection with qalter and confirmed Q via qstat -xf. Intermittent SSH timeouts resolved on retry. No duplicate submission or account change. Retry the alternative when the project has a free standard queue slot, after checking the existing job.
+
+## Phase 8A · 2026-12-21 · Local validation infrastructure complete
+
+Checked existing PBS driver probe twice via ssh padum and qstat -xf 1198897, qstat -T and qstat -Q. At 14:40 IST it remained Q for lack of free nodes, estimated start 22:06 IST. No GPU or exit information yet. No job submitted in this phase.
+
+Added src/evaluation.py, src/calibration.py, configs/calibration.schema.json, src/evaluation_plots.py, scripts/evaluate.py and tests/test_evaluation.py. Updated requirements.txt to declare installed scikit-learn 1.9.1 and matplotlib 3.11.2 directly, plus README.md, PROJECT_PLAN.md and this log. EXPERIMENTS.md retains pending BTL-PC-BASE-001. Local commit subject "Add validation-only metrics, calibration and synthetic evaluation checks".
+
+Raw AUROC and average precision use scikit-learn. Metrics pool all 224 × 224 pixels across images including normal backgrounds. Nearest-neighbour masks follow the shared loader. TP, TN, FP, FN use positive >= cutoff. Precision = TP / predicted positives, recall = TP / actual positives, F1 = 2TP / (2TP + FP + FN), IoU = TP / (TP + FP + FN), accuracy = correct / total. FPR and FNR divide false positives and negatives by actual negatives and positives respectively. Zero denominators and single-class ranking return null. Reject empty arrays, nonfinite inputs, nonbinary truth and mismatched geometry.
+
+Separate validation-only image and pixel selectors drop the thresholdless PR endpoint and calculate F1 from counts. First maximum in ascending raw thresholds favors recall on ties. Versioned JSON binds both cutoffs to model and manifest SHA-256. Frozen application requires compatible geometry. Test requests and smoke models rejected. Full evaluation checks training config hash, expected configuration, bank size, fitting IDs, validation count, unique sample IDs and model digest. Shared evaluation consumes a prediction callable. Save ordered raw arrays, metrics and plots before calibration. No metric uses per-image display scaling.
+
+Ran .venv/Scripts/python.exe -m unittest discover -s tests -v with HF_HUB_OFFLINE=1 twice, including after schema and geometry checks. All 18 passed (seven new). python -m pip check clean. Existing timm warning only. Synthetic integration processed two fixtures once each, generated three temporary figures and verified JSON round-trip, fingerprint rejection and identical masks after threshold application. Known tie selected -1 over 3 at F1 2/3. Known confusion TP 2, TN 4, FP 1, FN 1 produced IoU 0.5. No operational thresholds, smoke calibration, baseline scores or held-out predictions. Full artifact integration still pending.
+
+Next check the existing driver probe, resolve Linux GPU dependencies and seek separate GPU smoke authorization. Run actual validation only after full fitting and artifact verification.

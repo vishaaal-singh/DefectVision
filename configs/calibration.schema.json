@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DefectVision raw-score calibration v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "algorithm",
+    "category",
+    "experiment_id",
+    "model_sha256",
+    "manifest_sha256",
+    "split",
+    "sample_count",
+    "image_threshold",
+    "pixel_threshold",
+    "method",
+    "tie_break",
+    "comparison",
+    "resolution",
+    "versions",
+    "created_utc"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "algorithm": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "experiment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "split": {
+      "const": "validation"
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_threshold": {
+      "type": "number"
+    },
+    "pixel_threshold": {
+      "type": "number"
+    },
+    "method": {
+      "const": "max_f1"
+    },
+    "tie_break": {
+      "const": "lowest_threshold"
+    },
+    "comparison": {
+      "const": ">="
+    },
+    "resolution": {
+      "const": [
+        224,
+        224
+      ]
+    },
+    "versions": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "created_utc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

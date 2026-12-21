@@ -10,7 +10,11 @@ P1 compares PaDiM on identical splits (A), extends to Metal Nut then Screw (B), 
 
 ## Confirmed partition protocol
 
-Use manifests/*.csv (seed 42, quarter per original test type rounded half up). Preserve raw scores and maps. Select normalization and thresholds exclusively on validation. Use explicit Engine.fit loaders and reserve testing for frozen configurations. Never use Engine.train during development.
+Use manifests/*.csv (seed 42, quarter per original test type rounded half up). Use explicit manifest loaders with the direct PatchcoreModel interface. Never use Engine.train during development. Reserve testing for frozen configurations.
+
+## Confirmed validation protocol
+
+Rank raw scores and maps by AUROC and average precision. Pool all pixels across all validation images, including normal backgrounds, at 224 × 224 with nearest-neighbour binary masks. Compare only matching resolutions. Choose image and pixel cutoffs separately by maximum validation F1 across unique raw values, including equality and preferring the lowest tied cutoff. Freeze both against the model and manifest SHA-256 values. No display scaling enters evaluation. Any later normalization must use validation statistics only. Report undefined metrics as null. Keep held-out evaluation disabled until separately authorized.
 
 ## Provisional baseline and protocol
 

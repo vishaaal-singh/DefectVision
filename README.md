@@ -6,6 +6,24 @@ Industrial visual anomaly detection and defect localization with normal-only mod
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
 
+## Validation evaluation
+
+Run the synthetic checks without fitting or loading any weights from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_evaluation.py -v
+```
+
+The following command is for a future verified full Bottle run. Set $model to the trusted model.pt path with metadata.json alongside it and $digest to the lowercase model SHA-256 recorded at the source. Verify PADUM transfer and CPU portability first. Use a new output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate $model --model-sha256 $digest --experiment-id BTL-PC-BASE-001 --split validation --output artifacts/evaluation/BTL-PC-BASE-001
+```
+
+The evaluator rejects smoke metadata, incompatible fingerprints, incomplete fitting coverage and test requests. Bottle validation requires all 21 frozen rows. raw.npz contains ordered sample_ids, scores, labels, maps and masks. metrics.json includes threshold selection diagnostics. curves.png, images.png and examples.png show ranking curves, threshold sweeps, scores, confusion and localization. Heatmap colors are display-only.
+
+Image and pooled-pixel AUROC and average precision use raw values. Pixel metrics pool every 224 × 224 mask, including normal backgrounds. Each independent validation cutoff maximizes F1 using score >= cutoff and the smallest cutoff on ties. Missing classes make ranking metrics undefined by protocol and prevent threshold selection. Undefined ratios serialize as null. The [calibration contract](configs/calibration.schema.json) records thresholds and provenance. Use Calibration.load with independently computed model_sha256 and manifest_sha256, then apply(scores, maps) without refitting.
+
 ## Reproduce the PatchCore smoke run
 
 Complete the environment, dataset and weight-cache steps below first. Run these commands from the repository root. Training refuses to overwrite a model. On repeat runs choose a fresh directory with `--output` and adjust the artifact path.
