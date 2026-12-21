@@ -8,6 +8,10 @@ P0 follows MVTec AD Bottle through manifest-based loading, frozen pretrained CNN
 
 P1 compares PaDiM on identical splits (A), extends to Metal Nut then Screw (B), and varies Bottle coreset fraction across 0.01, 0.05, 0.10 and 0.20 (C). Defer other backbones, resolutions and deployment until P0 is complete.
 
+## Confirmed partition protocol
+
+Use manifests/*.csv (seed 42, quarter per original test type rounded half up). Preserve raw scores and maps. Select normalization and thresholds exclusively on validation. Use explicit Engine.fit loaders and reserve testing for frozen configurations. Never use Engine.train during development.
+
 ## Provisional baseline and protocol
 
 ImageNet WideResNet-50-2, layer2 and layer3, 224 × 224, batch 8, 9 neighbours, 0.10 coreset, seed 42. Verify APIs and resource use before adoption. No silent ResNet-18 fallback.

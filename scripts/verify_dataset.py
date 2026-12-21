@@ -31,6 +31,11 @@ def verify(category: str) -> None:
                     raise ValueError(member.name)
                 bundle.extract(member, root.parent, filter="data")
 
+    audit_category(category)
+
+
+def audit_category(category: str) -> dict:
+    root = DATA / "mvtec_ad" / category
     train = set(root.glob("train/good/*.png"))
     good = set(root.glob("test/good/*.png"))
     defects = set(root.glob("test/*/*.png")) - good
@@ -46,12 +51,17 @@ def verify(category: str) -> None:
     *published, side = REFERENCE[category]
     if list(counts) != published:
         raise ValueError(f"Expected {published}")
+    modes = {"image": Counter(), "mask": Counter()}
     for path in train | good | defects | masks:
         with Image.open(path) as image:
             image.load()
+            modes["mask" if path in masks else "image"][image.mode] += 1
             if image.size != (side, side):
                 raise ValueError(f"{path} has size {image.size}")
     print(category, "all files decoded", side, "x", side)
+    return dict(fit=len(train), test_good=len(good), test_defective=len(defects),
+                original_test_defective_fraction=len(defects) / (len(good) + len(defects)),
+                defects=groups, image_size=[side, side], mask_size=[side, side], modes=modes)
 
 
 if __name__ == "__main__":

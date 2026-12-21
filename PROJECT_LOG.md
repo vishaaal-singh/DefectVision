@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 2 complete on 2026-12-21. Windows CPU imports verified. All three official categories passed integrity checks. No splits, models, experiments or jobs. Next proposed task is seed-42 split manifests and leakage tests. PreferenceRank script location still needed.
+Phase 3 complete on 2026-12-21. Verified manifests contain 749 fit, 91 validation and 267 held-out images. Four tests passed. No model fitting, final evaluation or jobs. Next proposed work is a Bottle feature extraction smoke test after approval. PreferenceRank path remains unavailable.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -71,3 +71,66 @@ XZ streams read to EOF and tar extraction passed. Counts match Phase 1 reference
 ### Infrastructure and handoff
 
 Sandbox denied SSH config access. A read-only host Select-String existence check confirmed the padum alias. No connection or job. PreferenceRank path missing, no scripts inspected. SSH alias can be reused subject to connectivity. Scheduler, GPU requests, modules/CUDA, environment creation, submission, monitoring, transfers and retrieval remain unverified. What is the read-only PreferenceRank path? Next proposed task is manifest generation and leakage tests after phase approval. Ran Git staging, diff review, ignore checks and local commit only.
+
+## Phase 3 · 2026-12-21 · EDA, split generation and isolation
+
+**Complete** — Added scripts/splits.py, scripts/eda.py, tests/test_splits.py, tests/test_batches.py, manifests/ and .gitattributes (LF for portable hashes). Refactored scripts/verify_dataset.py to share decoded-file audits. Updated README, plan and log. Local commit identified by subject "Freeze verified MVTec partitions and add leakage and batch checks".
+
+Ran .venv/Scripts/python.exe with -m scripts.splits twice, -m scripts.eda and -m unittest discover -s tests -v. Inspected installed dataset, validator, preprocessor and Engine source with Select-String. Used Get-FileHash manifests/SHA256SUMS. Reproduction commands in README.
+
+### Partition evidence
+
+All train/good reserved for fitting. Seed 42 per category, sorted paths, nearest quarter per test stratum rounded half up for validation. The following is manifests/summary.csv, with counts ordered fit, validation, held-out test.
+
+```csv
+category,defect_type,seed,fit,validation,test
+bottle,ALL,42,209,21,62
+bottle,broken_large,42,0,5,15
+bottle,broken_small,42,0,6,16
+bottle,contamination,42,0,5,16
+bottle,good,42,209,5,15
+metal_nut,ALL,42,220,30,85
+metal_nut,bent,42,0,6,19
+metal_nut,color,42,0,6,16
+metal_nut,flip,42,0,6,17
+metal_nut,good,42,220,6,16
+metal_nut,scratch,42,0,6,17
+screw,ALL,42,320,40,120
+screw,good,42,320,10,31
+screw,manipulated_front,42,0,6,18
+screw,scratch_head,42,0,6,18
+screw,scratch_neck,42,0,6,19
+screw,thread_side,42,0,6,17
+screw,thread_top,42,0,6,17
+```
+
+SHA-256 values for manifests/ files from SHA256SUMS (itself fed0600fe62aaa1330438438087f2300091f8d7fb9bfbfb946300b90742c778f).
+
+```text
+0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb  bottle.csv
+396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6  metal_nut.csv
+7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83  screw.csv
+2241d73363333ff0bf25c893ad1f3046de6abd8839ea865ca4a5025b99b3b9aa  summary.csv
+```
+
+Four tests passed. Exact inventory coverage, disjoint paths, correct sources, labels and masks, class and type coverage and byte reproducibility even from reversed input passed. No cross-partition file SHA-256 duplicates across all categories. Negative controls rejected corrupt assignments, missing rows, duplicate paths, wrong masks, absent strata, identical content and overwrite attempts. Hash checks cover exact bytes only.
+
+### Findings
+
+Original test defective shares and validation foreground percentages below. Pixel summaries are per defective validation image at native resolution. Masks are single-channel L, with validation background 0 and foreground 255.
+
+| Category | Image and mask dimensions | Image mode | Original good / defective | Defective share | Median area | Mean area |
+|---|---|---|---|---:|---:|---:|
+| Bottle |900 × 900|RGB|20 / 63|75.90%|4.65%|5.93%|
+| Metal Nut |700 × 700|RGB|22 / 93|80.87%|4.11%|14.75%|
+| Screw |1024 × 1024|L|41 / 119|74.38%|0.33%|0.35%|
+
+Local artifacts/eda/ contains summary.json, composition.png and examples.png. Screw required grayscale expansion for color overlays. Only fitting and validation examples visualized. No held-out model evaluation or qualitative inspection.
+
+### Anomalib 2.1.0 integration
+
+Use separate per-category manifest datasets filtered to fit and validation and pass DataLoaders directly to Engine.fit via train_dataloaders and val_dataloaders. Avoid MVTecAD SAME_AS_TEST and Engine.train. Keep final test rows out of development loaders. Sample ImageItem carries image, gt_label, gt_mask, image_path and mask_path. Convert RGB (replicate grayscale), resize bilinearly once to 224 square, scale to float [0,1]. Resize masks with nearest neighbour to identical geometry and binarize. Synthesize zero masks for empty paths. ImageBatch.collate yields B×3×224×224 images, B boolean labels from 0/1 and B×224×224 boolean masks. Smoke tested two fit samples per category and all 91 validation rows. All 70 defective validation masks retained foreground, all normal masks stayed empty.
+
+Proposed loader owns geometry and ImageNet normalization once (mean 0.485/0.456/0.406, std 0.229/0.224/0.225), with pre_processor=False. Smoke check ends before normalization. Disable built-in postprocessing with post_processor=False and capture raw pred_score and anomaly_map before validation-only normalization or thresholds. Keep ranking metrics on raw outputs. No model instantiated.
+
+No unresolved data errors or baseline changes. No PreferenceRank path supplied, infrastructure review pending and no jobs submitted. Next decision is approval for Bottle feature checks and access to the prior scripts.
