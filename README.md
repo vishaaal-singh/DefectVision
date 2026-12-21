@@ -2,9 +2,27 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — Frozen manifests and Bottle pretrained feature extraction verified. No fitted anomaly detector or evaluation results yet.
+**Status** — An eight-image Bottle PatchCore CPU smoke run passed. Full fitting, calibration and held-out evaluation are pending.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
+
+## Reproduce the PatchCore smoke run
+
+Complete the environment, dataset and weight-cache steps below first. Run these commands from the repository root. Training refuses to overwrite a model. On repeat runs choose a fresh directory with `--output` and adjust the artifact path.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$python = '.\.venv\Scripts\python.exe'
+& $python -m scripts.train --smoke
+$model = 'artifacts/patchcore/bottle/smoke/model.pt'
+& $python -m scripts.predict $model --validation --plot
+& $python -m scripts.predict $model --image data/mvtec_ad/bottle/test/good/000.png
+& $python -m unittest discover -s tests -v
+```
+
+The example path belongs to **validation** in the frozen manifest. The original directory name is retained. Prediction accepts a validation file or an external image. Use only trusted checkpoints and keep the corresponding metadata.json. The validation and single subdirectories contain predictions.json and raw float32 .npy maps. The optional overview.png scales colors separately for each image. Raw scores are uncalibrated. No threshold or pass/fail decision has been selected.
+
+[Configuration](configs/patchcore.json) separates the CPU smoke overrides from the full CUDA baseline. Without --smoke, training selects every normal fitting row and requires CUDA. Reserve that mode for verified PADUM resources. Use --config, --category, --root, --manifests, --device and --output as needed. Paths resolve from the working directory. The reload test uses the default smoke directory and skips if its artifact is absent.
 
 ## Windows CPU setup
 

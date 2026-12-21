@@ -1,0 +1,17 @@
+{
+  "category": "bottle",
+  "root": "data/mvtec_ad",
+  "manifests": "manifests",
+  "backbone": "wide_resnet50_2",
+  "weights": "timm/wide_resnet50_2.racm_in1k",
+  "layers": ["layer2", "layer3"],
+  "resolution": 224,
+  "ratio": 0.1,
+  "neighbors": 9,
+  "batch_size": 8,
+  "seed": 42,
+  "device": "cuda",
+  "workers": 0,
+  "output": "artifacts/patchcore",
+  "smoke": {"count": 8, "device": "cpu", "batch_size": 1, "threads": 4}
+}

@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 4 complete on 2026-12-21. Shared loader and frozen Bottle CNN diagnostic verified. Seven tests passed. No anomaly fitting, final evaluation or jobs. Next proposed work is a small Bottle PatchCore fitting smoke test after approval. PreferenceRank scripts remain unavailable.
+Phases 5 and 6 complete on 2026-12-21. BTL-PC-SMOKE-001 fitted eight normal images on CPU. Five validation predictions, artifact reload and 11 tests passed. No full baseline, thresholds, held-out inference or HPC jobs. Next recommended step is PADUM infrastructure review and GPU smoke verification after authorization.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -171,3 +171,42 @@ Called installed feature_pooler (3×3 average, stride 1, padding 1), generate_em
 |0.20|32771|201345024|
 
 Seven tests passed covering normalization, dtype, split filtering, collation, frozen eval mode, finite features, embedding shapes, empty memory bank and prior leakage checks. No full bank, sampling, scoring or jobs. Next decision is whether to authorize a small fitting smoke test. Obtain PreferenceRank location before reviewing infrastructure and verify PADUM before full fitting.
+
+## Phase 5 · 2026-12-21 · Reusable PatchCore implementation complete
+
+Created configs/patchcore.json, src/patchcore.py, scripts/train.py and scripts/predict.py. Reviewed Anomalib 2.1.0 torch_model.py, lightning_model.py, anomaly_map.py and GaussianBlur2d via Get-Content and Select-String. The Lightning wrapper calls self.model(batch.image) and self.model.subsample_embedding. Used those same PatchcoreModel operations directly for clear stage timings and raw outputs without automatic loaders, evaluator, visualizer, preprocessing or postprocessing. No optimizer, gradient updates or test loader. src.dataset owns ImageNet normalization once.
+
+Configuration retains WideResNet-50-2, timm/wide_resnet50_2.racm_in1k (Phase 4 cache), layers 2/3, 224 square, ratio 0.1, nine neighbours, seed 42 and zero workers. Full mode defaults to all fit rows, CUDA and batch 8. Explicit smoke mode sets CPU, four torch threads, batch 1 and eight rows. Verified CSV against manifests/SHA256SUMS. Used a seeded sample without replacement and enforced train/good plus label zero before collection. Backbone frozen in eval while the outer training branch returns patches. Drained each batch buffer into preallocated storage to avoid repeated concatenation. Anomalib performs greedy coreset sampling on that bank.
+
+During inference each patch receives its nearest bank vector's Euclidean distance (k=1). The highest distance selects the image's critical patch. The nearest bank vector's nine nearest bank neighbours form the support set. Multiply the maximum distance by one minus the first softmax component over distances from the critical patch to those support vectors. The spatial branch reshapes unweighted patch distances to 28 × 28, upsamples by nearest neighbour (F.interpolate default) to 224 square and applies Gaussian smoothing (sigma 4, 33 square kernel, reflect padding). Preserved raw outputs before per-image display scaling. No score normalization, tuning, threshold or predicted masks.
+
+## Phase 6 · 2026-12-21 · BTL-PC-SMOKE-001 passed
+
+Added tests/test_patchcore.py and updated README.md, EXPERIMENTS.md and this log. Both phases share local commit subject "Fit and reload a diagnostic PatchCore bank with raw validation inference". From project root with HF_HUB_OFFLINE=1 and .venv/Scripts/python.exe ran the following.
+
+- -m scripts.train --smoke
+- -m scripts.predict artifacts/patchcore/bottle/smoke/model.pt --validation --plot
+- -m unittest discover -s tests -v
+- -m scripts.predict artifacts/patchcore/bottle/smoke/model.pt --image data/mvtec_ad/bottle/test/good/000.png
+
+Windows CPU i5-1135G7. Bottle fit IDs in order under bottle/train/good/ were 163, 028, 006, 189, 070, 062, 057, 035. Full subset [6272,1536], sampled bank [627,1536] CPU float32, finite and nonempty, 3,852,288 tensor bytes. perf_counter setup 1.4629 s, loading batches and collecting features 1.2341 s, coreset 1.0918 s, total 3.7887 s. Total includes model initialization and excludes manifest preparation, serialization and validation.
+
+Local artifacts/patchcore/bottle/smoke/model.pt is 103,550,682 bytes. Saved state_dict including backbone and bank, config and bank shape. metadata.json includes versions, manifest digest, IDs and timings. Fresh CPU instance constructed without downloading weights, sized the bank from saved state then loaded strictly with weights_only=True. On bottle/test/broken_large/004 the absolute score delta and maximum absolute pixel delta were both 0 (atol 1e-6, rtol 0). GPU-to-CPU transfer remains unverified.
+
+### Raw validation diagnostics
+
+First validation row per defect type and first two good rows, in sorted type order. IDs below retain the original bottle/test/ prefix. Each map [1,1,224,224] and all scores and pixels finite. CPU forward milliseconds exclude file loading, preprocessing, artifact loading, rendering and writing. No warmup before the first prediction in the validation process.
+
+| Sample ID | Label | Raw score | Map min | Map max | ms |
+|---|---:|---:|---:|---:|---:|
+| bottle/test/broken_large/004 |1|71.704735|2.522731|70.056557|132.676|
+| bottle/test/broken_small/003 |1|63.387318|2.194767|61.447136|119.993|
+| bottle/test/contamination/002 |1|60.516861|2.315395|57.641319|143.588|
+| bottle/test/good/000 |0|27.870173|2.128301|25.226208|127.647|
+| bottle/test/good/001 |0|31.149179|2.119110|28.948647|142.077|
+
+Under the run directory, validation/predictions.json and map_0.npy through map_4.npy preserve outputs. validation/overview.png shows inputs, display-scaled maps, overlays and ground truth. Normal masks are synthetic zeros. Verified PNG integrity with Pillow (1400 × 1680). Single-image mode reproduced good/000 score and NumPy array_equal confirmed the same map (138.579 ms).
+
+All 11 tests passed, including invalid configs and banks, fitting isolation, subset determinism, blocked test access, cached reload and prior regressions. Only the existing timm import deprecation warning appeared during runtime. No fitting failures. Git staging uses a repository-scoped safe.directory exception. No push.
+
+Next proposed step is obtaining the read-only PreferenceRank checkout location and checking PADUM connectivity, scheduler, GPU limits, driver, modules, Linux wheels, transfers and output paths. Local SSH alias previously confirmed. No job submitted. Request authorization before GPU smoke work and full fitting.
