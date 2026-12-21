@@ -1,0 +1,73 @@
+# Project log
+
+## Current Project State
+
+Phase 2 complete on 2026-12-21. Windows CPU imports verified. All three official categories passed integrity checks. No splits, models, experiments or jobs. Next proposed task is seed-42 split manifests and leakage tests. PreferenceRank script location still needed.
+
+## Phase 1 · 2026-12-21 · Initialization and feasibility
+
+**Status** — Assessment complete with acquisition and cluster dependencies open. Empty defectvision workspace had no Git repository. Created AGENTS.md, PROJECT_PLAN.md, PROJECT_LOG.md, EXPERIMENTS.md, README.md and .gitignore. Initialized main without a remote or commit. No changes to model configuration.
+
+### Machine and execution
+
+Windows 11 Home Single Language 10.0.26300, i5-1135G7 at 2.40 GHz (4 cores, 8 threads), 15.73 GiB visible RAM with 4.51 GiB free at inspection, 165.42 GiB free on C. Intel Iris Xe reports about 2 GiB adapter memory. Dedicated VRAM unverified. No nvidia-smi. CPU suitable for data checks and small smoke tests. Limited free RAM and no CUDA favor PADUM for full fitting and benchmarking. Throughput unmeasured.
+
+Git 2.55.0.windows.3. Launcher lists 3.14 default and 3.11. Plain python runs 3.11.9 x64. No workspace venv or active venv/Conda indicator. Other environments elsewhere unknown. Python 3.11 imported torch 2.14.1+cpu and torchvision 0.29.2+cpu from different installation roots. CUDA availability False, build CUDA None. Anomalib absent from this interpreter.
+
+### Proposed runtime
+
+Use py -3.11 -m venv .venv locally and select its interpreter in VS Code to isolate mixed user packages. Candidate torch 2.6.0 and torchvision 0.21.0 have [matched CPU and GPU wheels](https://pytorch.org/get-started/previous-versions/). [Anomalib 2.1.0](https://pypi.org/project/anomalib/2.1.0/) requires Python >=3.10 and its [CPU extra](https://pypi.org/pypi/anomalib/2.1.0/json) declares torch >=2.4 and torchvision >=0.19. This is a metadata-compatible candidate only. Check resolution, pip check, imports, installed model signatures and split/postprocessing behavior before implementation. Capture exact versions and wheel sources separately for Windows CPU and PADUM Linux if confirmed. Recreate a separate 3.11 environment there with matching versions and driver-compatible wheels. Test portable artifacts against the same input locally.
+
+### Acquisition
+
+[MVTec AD](https://www.mvtec.com/company/research/datasets/mvtec-ad) provides pixel annotations and a download form. CC BY-NC-SA 4.0, noncommercial only, see README. No form submitted. [Published counts](https://www.mvtec.com/fileadmin/Redaktion/mvtec.com/company/research/datasets/mvtec_ad.pdf#page=4) are reference values pending local audit.
+
+| Category | Train good | Test good | Test defective |
+|---|---:|---:|---:|
+| Bottle |209|20|63|
+| Metal Nut |220|22|93|
+| Screw |320|41|119|
+
+Check category/train/good, test/good, test/<type> and ground_truth/<type>/<stem>_mask.png for counts, unique associations and dimensions after extraction. Prefer Bottle alone if offered. Historical MyDrive Bottle URL returned 404. Candidate mvtec-datasets.com paths under /mvtec_anomaly_detection/ for bottle.tar.xz and mvtec_anomaly_detection.tar.xz returned 404, www host failed DNS. Current category availability and exact archive sizes unverified. [Full archive estimate](https://github.com/edwardyapp/vq-vae-2-pytorch-ad) about 4.9 GB. Budget 15 GB for archive and extraction as a planning allowance. Confirm actual size and obtain approval before transfer.
+
+### Audit and next decisions
+
+Ran Get-Location, Get-ChildItem -Force, git --version, git status --short --branch, git init -b main, git remote -v, Get-CimInstance (OS, processor, video), Get-PSDrive C, nvidia-smi, py -0p, where.exe python, Get-Command python -All, environment checks and python -c probes for sys, importlib, torch and torchvision. Sandbox denied CIM and obscured launcher and disk information. Read-only host checks resolved these. Used Invoke-RestMethod for PyPI metadata and curl.exe -I for archive headers. Git sandbox ownership warning addressed with command-scoped safe.directory for status, remote and check-ignore checks.
+
+Approve isolated environment setup? Provide the official form download options or an existing archive path and approve the selected size separately. Supply the PreferenceRank scripts location for read-only review. Verify scheduler, account, partition, resource limits, GPU and driver, modules, Python, storage quotas, network and transfer workflow before any submission. Keep private details outside Git. No HPC job or commit ID.
+
+## Phase 2 · 2026-12-21 · Environment, acquisition and infrastructure
+
+**Complete locally** — Created .venv, requirements.txt, requirements-windows-cpu.lock, scripts/verify_environment.py and scripts/verify_dataset.py. Updated README, plan and log. Data and virtual environment ignored. No global package changes. Initial commit is the root of main (git rev-list --max-parents=0 HEAD).
+
+### Runtime evidence
+
+Ran python -m venv .venv with 3.11.9. Used .venv/Scripts/python.exe -m pip for all package operations. Installed torch 2.6.0+cpu and torchvision 0.21.0+cpu from the official CPU index then anomalib 2.1.0. NumPy 2.4.6 and Pillow 13.0.0 resolved. pip check alone missed eager imports. Engine required tensorboard 2.22.0, VLM imports required python-dotenv 1.2.4 and WinClip required open-clip-torch. Replaced unconstrained 4.3.0 via anomalib[clip]==2.1.0 to respect >=2.23,<2.26.1, resolving 2.24.0. Removed transient tiktoken. Ran pip freeze, pip check (clean) and scripts/verify_environment.py (correct venv, CUDA false, matrix product and NumPy conversion passed, all four imports and signatures passed). Nonfatal timm.models.layers deprecation remains. No weights loaded.
+
+### Installed API review
+
+Inspected signatures and source under anomalib using Select-String. Both one-class constructors accept pre_processor, post_processor, evaluator and visualizer (enabled by default). Patchcore defaults to wide_resnet50_2, layer2/3, pre_trained=True, coreset_sampling_ratio=0.1 and num_neighbors=9. Padim defaults to resnet18, layer1/2/3, pre_trained=True and n_features=None. PaDiM backbone choice remains open. TimmFeatureExtractor defaults to eval and no_grad. Default antialiased resize is 256 square with ImageNet mean/std. Set the preprocessor explicitly for 224 square.
+
+MVTecAD uses FROM_DIR test and SAME_AS_TEST validation by default. Ratios 0.2 and 0.5 do not enforce the proposed partition. Use explicit disjoint loaders with batch 8. PostProcessor collects separate validation image and pixel min/max and adaptive F1 thresholds, centers normalized scores at 0.5 at the threshold and clamps to [0,1]. Retain raw outputs for ranking and freeze validation-only transforms and cutoffs.
+
+Engine installs a Lightning checkpoint callback under weights/lightning/model.ckpt in the run directory. Engine.predict accepts ckpt_path and delegates to Trainer.predict. Automatic pre-prediction validation applies to zero/few-shot models without checkpoints. Avoid Engine.train during development because it also tests. Verify reload later.
+
+### Official data audit
+
+Used Invoke-WebRequest on the [official directory](https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads), curl.exe -fsSL for each authorized archive (HTTP 200), then invoked scripts.verify_dataset.verify per category. Original layout under data/mvtec_ad/ retained. All three license.txt files had identical Get-FileHash results and state CC BY-NC-SA 4.0. No full archive needed.
+
+| data/raw archive | Bytes | Train good | Test good | Defective / masks | Types | Dimensions |
+|---|---:|---:|---:|---:|---:|---|
+| bottle.tar.xz |155880244|209|20|63 / 63|3|900 × 900|
+| metal_nut.tar.xz |165414484|220|22|93 / 93|4|700 × 700|
+| screw.tar.xz |195344332|320|41|119 / 119|5|1024 × 1024|
+
+XZ streams read to EOF and tar extraction passed. Counts match Phase 1 references. Every PNG decoded at expected dimensions, every test defect type had matching ground_truth filenames, zero unmatched masks. Local SHA-256 fingerprints below are for repeat checks, without independent publisher digest comparison.
+
+- Bottle 726512129cb3b1f47d4f6cd7c7fc9170db7fc209132249c788fec06029cb5dc3
+- Metal Nut 86e3c8e163ceb19146ad3ddc408e85cc34ae02e0da430e07a73bac6bbb48532a
+- Screw 0a27a365a21e472d19b9fb48cb8e4002b49fabe083bff7f4c16fa57d78154f10
+
+### Infrastructure and handoff
+
+Sandbox denied SSH config access. A read-only host Select-String existence check confirmed the padum alias. No connection or job. PreferenceRank path missing, no scripts inspected. SSH alias can be reused subject to connectivity. Scheduler, GPU requests, modules/CUDA, environment creation, submission, monitoring, transfers and retrieval remain unverified. What is the read-only PreferenceRank path? Next proposed task is manifest generation and leakage tests after phase approval. Ran Git staging, diff review, ignore checks and local commit only.

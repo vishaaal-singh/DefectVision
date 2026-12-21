@@ -1,0 +1,9 @@
+# Install the official CPU wheels first as described in README.md.
+torch==2.6.0+cpu
+torchvision==0.21.0+cpu
+anomalib[clip]==2.1.0
+open-clip-torch==2.24.0
+tensorboard==2.22.0
+python-dotenv==1.2.4
+numpy==2.4.6
+pillow==13.0.0
