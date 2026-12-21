@@ -25,13 +25,13 @@ export PYTHONUNBUFFERED=1
 "$py" -m pip check
 case "$STAGE" in
     verify) "$py" -m hpc.verify_gpu; exit 0 ;;
-    smoke) flags=(--smoke); mode=smoke ;;
-    baseline) flags=(); mode=full ;;
+    smoke) set -- --smoke; mode=smoke ;;
+    baseline) set --; mode=full ;;
     *) exit 2 ;;
 esac
 output="artifacts/$PBS_JOBID"
 run="$output/bottle/$mode"
-"$py" -m scripts.train "${flags[@]}" --device cuda --threads 2 --output "$output"
+"$py" -m scripts.train "$@" --device cuda --threads 2 --output "$output"
 if [[ "$STAGE" == baseline ]]; then
     "$py" -m scripts.predict "$run/model.pt" --device cuda \
         --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
