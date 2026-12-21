@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 8A local evaluation infrastructure complete on 2026-12-21. All 18 tests passed. Phase 7 remains queued at driver probe 1198897. No full fit, operational calibration or held-out inference. Resume with qstat -xf 1198897.
+Phase 7E CPU assessment complete on 2026-12-21. Full CPU fitting appears possible but inefficient (estimated 15–25 minutes at batch 1). Probe 1198897 last seen queued. Full baseline remains pending. No operational calibration or held-out inference. Check qstat -xf 1198897 before deciding on a fallback.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -252,3 +252,45 @@ Separate validation-only image and pixel selectors drop the thresholdless PR end
 Ran .venv/Scripts/python.exe -m unittest discover -s tests -v with HF_HUB_OFFLINE=1 twice, including after schema and geometry checks. All 18 passed (seven new). python -m pip check clean. Existing timm warning only. Synthetic integration processed two fixtures once each, generated three temporary figures and verified JSON round-trip, fingerprint rejection and identical masks after threshold application. Known tie selected -1 over 3 at F1 2/3. Known confusion TP 2, TN 4, FP 1, FN 1 produced IoU 0.5. No operational thresholds, smoke calibration, baseline scores or held-out predictions. Full artifact integration still pending.
 
 Next check the existing driver probe, resolve Linux GPU dependencies and seek separate GPU smoke authorization. Run actual validation only after full fitting and artifact verification.
+
+## Phase 7E · 2026-12-21 · CPU feasibility diagnostic
+
+Existing probe 1198897 checked with ssh padum, qstat -xf and qstat -T at 14:44 IST. Still Q, insufficient free nodes, estimated 22:06 IST. No submissions. Read project records and inspected src/patchcore.py and installed Anomalib 2.1.0 k_center_greedy.py, random_projection.py and PatchcoreModel via Get-Content and Select-String.
+
+### Resource snapshot and method
+
+Get-CimInstance Win32_OperatingSystem and Win32_Processor, Get-PSDrive C and Get-Process showed an i5-1135G7 (4 cores, 8 logical, 5% load), 15.73 GiB visible RAM, 4.38 GiB available and 160.13 GiB free disk. Largest working sets included Memory Compression 1,248 MiB, ServiceShell 993 MiB, ChatGPT 641 MiB and Code 390 MiB. No unrelated processes stopped.
+
+Created scripts/benchmark_fit.py. Used the existing fit function and frozen Bottle fitting inventory. One Random(42).sample of 64 indices supplies nested prefixes. No validation or test images loaded. Batch 1, four torch threads, workers 0, float32, seed 42, 224 square, WideResNet-50-2 revision 30f73aceaaa1911830a9795b83ab1908dba18719, layers 2/3, ratio 0.10 and nine support neighbours. Timed the original projection fit and transform methods without retaining additional tensors. Outputs are diagnostics only. No model saved. Min available RAM sampled every 250 ms with an 1800 MiB stop threshold. Per-worker wall limits 100/150/300 s. Require measured headroom and projected runtime before 64.
+
+### Source findings and memory assessment
+
+The pipeline allocates one [N,1536] float32 buffer, copies each batch once, then empties the model buffer to avoid repeated concatenation. For N = 784 × images Anomalib uses SparseRandomProjection(eps=0.9) with D = floor(4 ln N / 0.162). Despite sparse entries, the projection matrix is dense float32 storage [D,1536]. The transform multiplies by its transpose. The float conversion on an already float32 matrix need not copy. KCenterGreedy picks an initial random index then scans N projected vectors against a single center with F.pairwise_distance(p=2) at each iteration. It updates an N-element minimum vector, takes argmax and finally gathers selected rows from the original embeddings. There is no N × N allocation. Broadcast arithmetic may create transient N × D buffers. Distances and minimum updates allocate vectors. Indexed gathering materializes the sampled bank. The final .to with matching dtype/device need not copy. Finiteness checks also allocate temporary masks.
+
+For 209 images only, theoretical N=163856, D=296 and K=16385. Raw embeddings 960.09 MiB, projected rows 185.02 MiB, projection matrix 1.73 MiB, each dense projected-size temporary 185.02 MiB, sampled bank 96.01 MiB. These sizes exclude runtime, model, activations and allocator overhead. Simultaneous lifetimes vary. They are not a measured full-fit peak.
+
+### Measurements and limits
+
+Ran .venv/Scripts/python.exe -m scripts.benchmark_fit, then repeated with --seconds 360 after correcting peak tracking. psutil absent. Used Windows GlobalMemoryStatusEx and GetProcessMemoryInfo instead. First attempt monitored the tiny Windows venv launcher, invalidating its peak column and weakening the process timeout safeguard. System RAM monitoring was valid. Get-Process confirmed the actual worker PID and adequate RAM before the 64-image step. No timeout or memory kill occurred. Verified sys._base_executable with __PYVENV_LAUNCHER__ preserves the venv prefix and direct worker PID. Repeated all sizes. Combined worker wall time across both passes was 313.5 seconds including imports. No other applications terminated.
+
+Each row completed at batch 1, four threads. Shapes use N × 1536 raw, N × D projected and K × 1536 sampled. Collection includes image I/O and CNN work. Projection includes matrix fitting and transform. Sampling column excludes projection and includes selection, gathering and timer overhead. Fit total includes model setup but excludes interpreter launch, imports and preflight. Peak is Windows worker peak working set, not system-wide or private allocation. RAM floor is sampled system availability.
+
+| Pass | Images | N | D | K | Collection s | Projection s | Sampling s | Total s | Peak MiB | RAM floor MiB | Bank bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Initial|16|12544|233|1254|2.277|0.117|4.610|8.492|invalid|3558|7704576|
+|Initial|32|25088|250|2508|4.836|0.161|19.324|25.771|invalid|3481|15409152|
+|Initial|64|50176|267|5017|9.494|0.269|82.658|93.884|invalid|3230|30824448|
+|Corrected|16|12544|233|1254|2.366|0.099|4.486|8.368|1026.44|3730|7704576|
+|Corrected|32|25088|250|2508|4.766|0.153|18.456|24.796|1025.15|3672|15409152|
+|Corrected|64|50176|267|5017|9.541|0.283|77.816|89.076|1093.78|3323|30824448|
+
+All banks passed the shared shape and finiteness checks. Verified ID prefixes by reading artifacts/benchmark_fit/worker/{16,32,64}.json with Python. The initial logs are one directory above. A PowerShell log-tail substring failed on short lines, resolved by bounding the start index. Existing timm warning only during fits.
+
+Regression command with HF_HUB_OFFLINE=1 and the venv interpreter:
+python -m unittest discover -s tests -v -k test_normalization -k test_filter -k test_evaluation -k test_frozen_features -k test_configuration -k test_normal_only -k test_bad_banks -k test_duplicate_and_write_guard -k test_reject_corruption
+
+15 passed. Excluded test_collate, test_reload and test_frozen_manifests because they read real validation or held-out image bytes. No edits to baseline fitting code or manifests. Files changed are scripts/benchmark_fit.py, PROJECT_LOG.md and EXPERIMENTS.md. Local commit subject "Measure nested CPU PatchCore costs under time and RAM limits".
+
+### Recommendation 2 — possible but inefficient
+
+Estimate only. Scaling corrected sampling durations by (N × D × K) gives 920–973 seconds for full selection, plus about 31 seconds for linear collection and a few seconds for setup and projection. Allow roughly 15–25 minutes overall at batch 1 for thermal throttling, bandwidth and larger working sets. This planning range is not a confidence interval. The measured 64-image peak plus expected growth of the raw and projected buffers and extra temporary space suggests roughly 2–2.5 GiB working set could suffice, with uncertainty from paging and allocation lifetimes. No 209-image measurement or batch-8 safety guarantee. Prefer PADUM for repeated experiments. If the queue remains long, discuss a separately authorized CPU fallback with fresh RAM preflight, the same scientific settings and a live watchdog. Do not bypass the current full-CPU guard without approval.

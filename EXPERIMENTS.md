@@ -1,6 +1,18 @@
 # Experiment registry
 
-Local CPU diagnostic completed. No full baseline or held-out evaluation.
+Local CPU diagnostics completed. No full baseline or held-out evaluation.
+
+## BTL-PC-CPU-FEAS-001 · 2026-12-21 · Completed
+
+Computational diagnostic only. Anomalib 2.1.0 PatchCore on nested normal Bottle samples, same frozen manifest as BTL-PC-SMOKE-001, seed 42. Pretrained WideResNet-50-2 layer2/3, 224 square, float32, ratio 0.10, nine support neighbours. Windows 11, i5-1135G7, four threads, batch 1, Python 3.11.9 and torch 2.6.0+cpu.
+
+| Images | Fit seconds | Peak worker MiB | Bank bytes |
+|---:|---:|---:|---:|
+|16|8.368|1026.44|7704576|
+|32|24.796|1025.15|15409152|
+|64|89.076|1093.78|30824448|
+
+Corrected measurements in artifacts/benchmark_fit/worker/. Discard initial launcher memory readings. See Phase 7E log for both passes. No thresholds, evaluation, saved model or full run. Projected full runtime is an estimate only.
 
 ## BTL-PC-GPU-SMOKE-001 · 2026-12-21 · Pending
 
