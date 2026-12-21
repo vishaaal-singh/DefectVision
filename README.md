@@ -73,3 +73,34 @@ Use src.dataset.preprocess for both dataset and future single-image inputs. Keep
 Download bottle.tar.xz, metal_nut.tar.xz and screw.tar.xz from [MVTec's official downloads](https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads) into data/raw/. After environment setup, run `.venv\Scripts\python.exe scripts/verify_dataset.py` from the project root. It checks XZ integrity, prints local SHA-256 fingerprints, extracts missing categories under data/mvtec_ad/ and audits counts, PNG decoding, sizes and mask pairing. Existing category directories are checked in place. Keep data/ out of Git.
 
 [MVTec AD](https://www.mvtec.com/research-teaching/datasets/mvtec-ad) uses [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit Bergmann et al., MVTec AD, CVPR 2019. Commercial use is excluded. Retain attribution, link the license, identify changes and share adaptations under the same terms when distributing them.
+
+## PADUM preparation
+
+These are preparation steps. See PROJECT_LOG.md for what has actually run. Use a clean source commit and the verified Phase 4 cache. On Windows, run the following from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m hpc.verify_inputs
+.\.venv\Scripts\python.exe -m hpc.stage
+```
+
+The printed artifacts/transfer directory contains bottle.tar and SHA256SUMS. After staging authorization, copy just those files with scp to a fresh private scratch directory. In that directory on Linux run the following.
+
+```bash
+sha256sum -c SHA256SUMS && tar -xf bottle.tar
+export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
+sha256sum data/raw/bottle.tar.xz manifests/bottle.csv
+```
+
+Use Python 3.11 to create .venv on Linux. Select the official PyTorch 2.6.0 and torchvision 0.21.0 CUDA wheels only after checking the allocated driver. Keep Anomalib 2.1.0, timm 1.0.32 and the direct dependencies in requirements.txt except the Windows CPU wheel pins. For offline installs use a compatible Linux wheelhouse with pip install --no-index --find-links. Run .venv/bin/python -m pip check and .venv/bin/python -m hpc.verify_inputs. Extract only train/good and the fixed validation input bottle/test/broken_large/004.png under data/mvtec_ad/ before running the GPU stages.
+
+Load the PBS environment with source /etc/profile. Use qstat -Q and qstat -Qf to confirm the approved queue. Supply project, queue, node constraints and walltime privately. Submit each authorized stage separately from the project directory. The following template requires site-approved values and an explicit stage.
+
+```bash
+qsub -P "$PROJECT" -q "$QUEUE" -l "select=$CHUNK" -l "walltime=$WALLTIME" -l software=PYTHON -v "STAGE=$STAGE" -j oe hpc/job.sh
+qstat -f "$JOB_ID"
+qstat -xf "$JOB_ID"
+```
+
+Use probe for driver discovery. Use smoke only after approval and environment setup. Require a successful smoke job and separate approval before baseline. Check Exit_status, timestamps and resources_used. Preserve the PBS output log alongside artifacts/<job-id>/bottle/<mode> and hash it before retrieval. Transfer the run directory and logs with scp. Check SHA256SUMS and log hashes locally before loading the trusted artifact.
+
+For the portability check run scripts.predict with the retrieved model.pt, --image data/mvtec_ad/bottle/test/broken_large/004.png and --output pointing to a new CPU result directory. Run python -m hpc.compare with the GPU and CPU result directories in that order. Compare the same artifact only. The check uses an absolute tolerance of 0.001 near zero plus a relative allowance of 0.0001 for float32 backend variation. Investigate failures before changing tolerances.

@@ -1,6 +1,10 @@
 # Experiment registry
 
-One local diagnostic completed. No full baseline or held-out evaluation.
+Local CPU diagnostic completed. No full baseline or held-out evaluation.
+
+## BTL-PC-GPU-SMOKE-001 · 2026-12-21 · Pending
+
+Reproduce BTL-PC-SMOKE-001 on one allocated GPU with the same eight normal IDs, seed 42, batch 1 and Bottle manifest. Require CUDA execution, finite 627 × 1536 bank, raw validation prediction and clean PBS exit. Job ID, GPU, software, timing, memory and artifacts pending. No threshold selection.
 
 ## BTL-PC-SMOKE-001 · 2026-12-21 · Passed
 
@@ -10,13 +14,13 @@ One local diagnostic completed. No full baseline or held-out evaluation.
 - No threshold, normalization of scores, performance metrics or model selection. Small subset and unverified GPU portability limit interpretation.
 - Local outputs under artifacts/patchcore/bottle/smoke/ include model.pt, metadata.json, validation/ and single/.
 
-## BTL-PC-001 (reserved December 21, 2026)
+## BTL-PC-BASE-001 (formerly reserved as BTL-PC-001, December 21, 2026)
 
 - Status and execution date — Pending
 - Algorithm and category — Anomalib PatchCore on Bottle
 - Proposed configuration — frozen ImageNet WideResNet-50-2, layer2/3, 224 × 224, batch 8, 9 neighbours, coreset 0.10
 - Seed — 42
-- Split ID, software environment and hardware — Pending
+- Split — frozen Bottle manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb. All 209 train/good samples planned. Software environment, hardware, PBS resources and job ID pending.
 - Thresholds — separate validation precision-recall analysis planned, selection rule pending
 - Detection, localization and computational metrics — Not measured
 - Artifacts — None

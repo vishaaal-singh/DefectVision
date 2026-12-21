@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phases 5 and 6 complete on 2026-12-21. BTL-PC-SMOKE-001 fitted eight normal images on CPU. Five validation predictions, artifact reload and 11 tests passed. No full baseline, thresholds, held-out inference or HPC jobs. Next recommended step is PADUM infrastructure review and GPU smoke verification after authorization.
+Phase 7 paused at the queue on 2026-12-21. SSH, PBS, remote staging and Python 3.11 venv verified. Driver probe 1198897 remains queued. One monitoring connection timed out and retry confirmed Q. GPU diagnostic and full Bottle baseline pending. No threshold selection or held-out inference. Resume with qstat -xf 1198897.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -210,3 +210,27 @@ Under the run directory, validation/predictions.json and map_0.npy through map_4
 All 11 tests passed, including invalid configs and banks, fitting isolation, subset determinism, blocked test access, cached reload and prior regressions. Only the existing timm import deprecation warning appeared during runtime. No fitting failures. Git staging uses a repository-scoped safe.directory exception. No push.
 
 Next proposed step is obtaining the read-only PreferenceRank checkout location and checking PADUM connectivity, scheduler, GPU limits, driver, modules, Linux wheels, transfers and output paths. Local SSH alias previously confirmed. No job submitted. Request authorization before GPU smoke work and full fitting.
+
+## Phase 7A · 2026-12-21 · Infrastructure discovery and staging
+
+**Local preparation complete, GPU execution pending.** Added hpc/stage.py, hpc/verify_inputs.py, hpc/verify_gpu.py, hpc/job.sh and hpc/compare.py. Updated .gitattributes, src/patchcore.py and scripts/train.py in commit 8f754c1. Documentation changes in README.md, EXPERIMENTS.md and PROJECT_LOG.md. No hyperparameter changes. Instrumented first-batch CNN shapes and device, effective configuration SHA-256, commit, CUDA model/runtime and peak allocated/reserved bytes during fitting. Smoke reload now uses the same device to separate serialization checks from cross-device comparisons.
+
+Local commands included Get-FileHash, python -m hpc.verify_inputs, python -m compileall -q hpc scripts/train.py, python -m scripts.train --smoke --output artifacts/phase7-local and python -m unittest discover -s tests -v using the project interpreter and offline cache. All 11 tests passed. CPU instrumentation check reproduced the eight IDs, layer2 [1,512,28,28], layer3 [1,1024,14,14], [6272,1536] embeddings and [627,1536] bank. Reload deltas zero. Existing timm deprecation warning persisted. No new performance claims.
+
+### Verified environment and previous workflow
+
+Used authorized ssh padum in batch mode with strict host checks. Linux x86_64, glibc 2.34, default Python 3.14.7, python3.11 3.11.11 with ensurepip 22.3.1 but no global pip for that interpreter. Non-interactive shells require source /etc/profile for PBS and modules. Used qstat -Bf, qstat -Q, qstat -Qf, pbsnodes, module avail, df, lfs quota, command -v and curl HEAD. Initial shell quoting broke an awk filter, resolved using cut. PBS 2024.1.5, standard default with seven-day maximum, debug up to 30 minutes and a specialized enabled GPU queue with 1–8 GPUs and 24-hour ceiling. Eligibility is separate. Node inventory includes 1, 2, 4 and 8 GPU configurations. CUDA toolkit modules through 12.3 visible. This does not establish the NVIDIA driver or GPU compatibility. Login-node HTTPS probes to PyPI and PyTorch timed out. Plan an offline Linux wheelhouse if authenticated proxy access is unavailable. Scratch writable with about 15.7 GiB below soft quota at discovery. Local scp/sftp and remote rsync, tar and sha256sum available.
+
+User-authorized read-only inspection of previous remote PreferenceRank scripts confirmed PBS select chunks, software=PYTHON, joined logs, environment-supplied interpreter and working directory, HF offline cache, thread controls and separate CPU architecture constraints for previous accelerator targets. No project or queue in the scripts, no current eligibility inferred from historical directives. No prior files modified. qselect returned no recent user jobs and amgr ls project reported an expired allocation-manager token despite successful SSH.
+
+### Transfer preparation
+
+Ran python -m hpc.stage and tar -tf. Local ignored bundle artifacts/transfer/8f754c1de9d81def94b4d0eed39246d5d0f75572/bottle.tar has 431800320 bytes and SHA-256 d7f62da0df05f0420723f10ae71a2538907ac9c6e8d1d02203dfb59944867a93. Verified Bottle archive and CSV against recorded hashes. Cached timm revision 30f73aceaaa1911830a9795b83ab1908dba18719 model.safetensors SHA-256 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000. Included only selected source, PBS helpers, config, Bottle inputs and cache. No Windows venv. Created a new private scratch directory and initiated scp of bottle.tar and SHA256SUMS.
+
+### Phase 7B · 2026-12-21 · Remote staging verified, driver probe queued
+
+User refreshed the allocation manager login. Confirmed project membership and balance query, enabled queue and PBS acceptance. Private project and queue selections remain outside Git. Source revision 8f754c1de9d81def94b4d0eed39246d5d0f75572. Used scp with strict host checks to the isolated phase7-8f754c1 scratch directory. Remote sha256sum -c SHA256SUMS passed, tar -xf extracted the project and separate SHA-256 comparisons matched the Bottle archive, manifest and pretrained weights. bash -n hpc/job.sh passed. Selective tar -xJf extracted bottle/train/good and bottle/test/broken_large/004.png (frozen validation ID). Confirmed 209 fit PNGs and one validation PNG. No held-out images extracted or used for inference.
+
+Created isolated Linux environment with python3.11 -m venv .venv. Python 3.11.11, pip 22.3.1, empty-environment pip check clean. No CUDA wheel selected yet. Login node package hosts timed out. About 14.8 GiB below scratch soft limit after staging. Next verify the driver before choosing official wheels and transferring any offline wheelhouse.
+
+Authorized driver-only probe 1198897 submitted with qsub, STAGE=probe, joined output, software=PYTHON, one chunk, two CPUs, one GPU, 4 GB host RAM and five minutes walltime. PBS qtime 2026-12-21 14:09:29 cluster clock. qstat -xf reported Q, insufficient free nodes. No start, exit status, elapsed time, actual GPU or driver observed yet. Expected log dvprobe.o1198897 in the remote working directory. This is separate from the diagnostic and full baseline. No GPU fitting jobs submitted. Next check qstat -xf 1198897 and its log before any resubmission. No user decision on fitting required until environment and probe verification. Request separate approval for the eight-image GPU smoke job, then report full resource proposal and obtain approval only after smoke success. No threshold, final inference or portability claims.
