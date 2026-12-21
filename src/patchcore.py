@@ -86,6 +86,15 @@ def fit(cfg):
     model = build(cfg).to(device)
     model.train()
     model.feature_extractor.eval()
+    shapes = {}
+
+    def capture_shapes(module, inputs, features):
+        for layer, tensor in features.items():
+            shapes[layer] = list(tensor.shape)
+            if tensor.device.type != device:
+                raise ValueError("Unexpected feature device")
+
+    hook = model.feature_extractor.register_forward_hook(capture_shapes)
     sync(device)
     ready = perf_counter()
     # Anomalib normally concatenates the growing buffer on every training batch.
@@ -96,6 +105,10 @@ def fit(cfg):
             raise ValueError("Anomaly in fitting batch")
         patches = model(batch.image.to(device))
         if offset == 0:
+            hook.remove()
+            n = len(batch.image)
+            if shapes != {"layer2": [n, 512, 28, 28], "layer3": [n, 1024, 14, 14]}:
+                raise ValueError(f"Unexpected CNN features {shapes}")
             bank = patches.new_empty((len(indices) * 784, 1536))
         bank[offset:offset + len(patches)].copy_(patches)
         offset += len(patches)
@@ -114,7 +127,8 @@ def fit(cfg):
     model.eval()
     bank = model.memory_bank
     check_bank(bank, (int(full[0] * cfg["ratio"]), full[1]))
-    return model, dict(manifest_sha256=digest, fit_ids=[data.rows[i]["sample_id"] for i in indices],
+    return model, dict(first_features=shapes, manifest_sha256=digest,
+                       fit_ids=[data.rows[i]["sample_id"] for i in indices],
                        embeddings=full, bank=list(bank.shape), bank_bytes=bank.nbytes,
                        dtype=str(bank.dtype), device=str(bank.device), setup_s=ready-start,
                        collection_s=collected-ready, coreset_s=end-collected, total_s=end-start)

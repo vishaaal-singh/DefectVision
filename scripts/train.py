@@ -1,6 +1,8 @@
 """Fit from the frozen train/good manifest only."""
 import argparse
+import hashlib
 import json
+import os
 import platform
 from importlib.metadata import version
 from pathlib import Path
@@ -26,7 +28,22 @@ def main():
     artifact = out / "model.pt"
     if artifact.exists():
         raise FileExistsError("Choose a fresh --output directory")
+    if cfg["device"] == "cuda":
+        from hpc.verify_inputs import REVISION, verify
+
+        if os.environ.get("HF_HUB_OFFLINE") != "1":
+            raise RuntimeError("Set HF_HUB_OFFLINE=1 to use verified cached weights")
+        verify()
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
     model, meta = fit(cfg)
+    meta["config_sha256"] = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    if cfg["device"] == "cuda":
+        torch.cuda.synchronize()
+        meta.update(gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
+                    weight_revision=REVISION, git_commit=os.environ.get("DEFECTVISION_COMMIT"),
+                    peak_allocated_bytes=torch.cuda.max_memory_allocated(),
+                    peak_reserved_bytes=torch.cuda.max_memory_reserved())
     meta.update(algorithm="PatchCore", config=cfg, python=platform.python_version(),
                 versions={p: version(p) for p in ("torch", "torchvision", "timm", "anomalib", "numpy", "pillow")},
                 format="torch state_dict with config and memory_bank", smoke=smoke)
@@ -38,7 +55,7 @@ def main():
         with Image.open(validation.root / row["image_path"]) as image:
             score, raw, _ = infer(model, image)
             del model
-            restored, _ = reload_model(artifact)
+            restored, _ = reload_model(artifact, cfg["device"])
             other, other_raw, _ = infer(restored, image)
         meta["reload"] = dict(sample=row["sample_id"], score_delta=abs(score-other),
                               max_map_delta=float(np.abs(raw-other_raw).max()), atol=1e-6, rtol=0)

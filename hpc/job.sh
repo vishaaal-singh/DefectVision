@@ -1,0 +1,31 @@
+#!/bin/bash
+# Submit from the staged project root with PBS resources specified at submission.
+set -euo pipefail
+cd "${PBS_O_WORKDIR:?}"
+echo "Job ${PBS_JOBID:?} stage ${STAGE:?}"
+date -u
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+python3.11 -V
+if [[ "$STAGE" == probe ]]; then
+    exit 0
+fi
+case "$STAGE" in
+    smoke) flags=(--smoke); mode=smoke ;;
+    baseline) flags=(); mode=full ;;
+    *) exit 2 ;;
+esac
+export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
+export DEFECTVISION_COMMIT="$(cat COMMIT)"
+export OMP_NUM_THREADS=4
+py="$PWD/.venv/bin/python"
+"$py" -m pip check
+"$py" -m hpc.verify_gpu
+output="artifacts/$PBS_JOBID"
+run="$output/bottle/$mode"
+"$py" -m scripts.train "${flags[@]}" --device cuda --output "$output"
+"$py" -m scripts.predict "$run/model.pt" --device cuda \
+    --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
+"$py" -m pip freeze > "$run/linux.lock"
+cd "$run"
+sha256sum model.pt metadata.json linux.lock gpu/map_0.npy gpu/predictions.json > SHA256SUMS
+date -u
