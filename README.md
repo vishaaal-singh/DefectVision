@@ -126,7 +126,9 @@ For the probed A100 driver, use [official CUDA 11.8 wheels](https://pytorch.org/
 "$py" -m pip freeze > linux.lock
 ```
 
-Extract only train/good and the fixed validation input bottle/test/broken_large/004.png under data/mvtec_ad/ before running the GPU stages.
+For V100 nodes with glibc 2.17, use the separate Python 3.11 environment `v100env` and `requirements-linux-v100.lock`. Select manylinux2014 or older compatible wheels for native dependencies. Keep the original runtime available because the staged V100 environment links its NVIDIA packages. Check dependencies with `v100env/bin/python -m pip check`. For an authorized verification job use `-v STAGE=verify,DV_RUNTIME=v100env` in the template below. Omitting DV_RUNTIME selects runtime311.
+
+Verification needs no extracted images. For fitting and portability checks extract only train/good and the fixed validation input bottle/test/broken_large/004.png under data/mvtec_ad/.
 
 Load the PBS environment with source /etc/profile. Use qstat -Q and qstat -Qf to confirm the approved queue. Supply project, queue, node constraints and walltime privately. Submit each authorized stage separately from the project directory. The following template requires site-approved values and an explicit stage.
 

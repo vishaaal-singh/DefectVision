@@ -5,9 +5,15 @@ cd "${PBS_O_WORKDIR:?}"
 echo "Job ${PBS_JOBID:?} stage ${STAGE:?}"
 date -u
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-py="$PWD/runtime311/bin/python"
+case "${DV_RUNTIME:-runtime311}" in
+    runtime311) py="$PWD/runtime311/bin/python" ;;
+    v100env) py="$PWD/v100env/bin/python" ;;
+    *) echo "Unknown DefectVision runtime" >&2; exit 2 ;;
+esac
 export PYTHONNOUSERSITE=1
+export PYTHONDONTWRITEBYTECODE=1
 unset PYTHONPATH PYTHONHOME
+getconf GNU_LIBC_VERSION
 "$py" -V
 if [[ "$STAGE" == probe ]]; then
     exit 0
