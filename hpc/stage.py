@@ -11,10 +11,11 @@ from hpc.verify_inputs import REVISION, WEIGHTS, verify
 
 def main():
     verify()
-    files = ["src/dataset.py", "src/patchcore.py", "scripts/train.py", "scripts/predict.py",
+    files = ["requirements-linux-cu118.lock", "src/dataset.py", "src/patchcore.py",
+             "scripts/train.py", "scripts/predict.py",
              "scripts/splits.py", "scripts/verify_dataset.py", "configs/patchcore.json",
              "manifests/bottle.csv", "manifests/SHA256SUMS", "hpc/verify_gpu.py",
-             "hpc/verify_inputs.py", "hpc/compare.py", "hpc/job.sh"]
+             "hpc/verify_inputs.py", "hpc/compare.py", "hpc/job.sh", "hpc/copy_cuda.py"]
     if subprocess.check_output(["git", "status", "--porcelain", "--", *files]):
         raise RuntimeError("Commit the transfer files first")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()

@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-Phase 7E CPU assessment complete on 2026-12-21. Full CPU fitting appears possible but inefficient (estimated 15–25 minutes at batch 1). Probe 1198897 last seen queued. Full baseline remains pending. No operational calibration or held-out inference. Check qstat -xf 1198897 before deciding on a fallback.
+2026-12-21 · PADUM shared Python 3.11.18 runtime installed. Login-node imports passed. Environment-only PBS job 1199582 queued after original driver probe 1198897 reported A100 then failed to find python3.11. Resume with qstat -xf 1199582 and dvverify.o1199582. No GPU fitting authorized. CPU full-fit preflight previously blocked. No baseline, calibration or held-out inference.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -302,3 +302,21 @@ Four ssh padum qstat checks timed out during SSH connection. Last confirmed PBS 
 Prepared scripts/cpu_baseline.py, scripts/benchmark_fit.py, scripts/train.py, src/patchcore.py, scripts/evaluate.py and tests/test_patchcore.py. Explicit guarded CPU entry point is python -m scripts.cpu_baseline --allow-full-cpu. Default full training stays CUDA. Added direct worker watchdog, 1800 MiB stop floor, 2100 second limit, projection timing, metadata and CPU identity checks. Worker and full evaluation remain unverified.
 
 Get-CimInstance, Get-PSDrive and Get-Process confirmed initial available RAM around 3.48 GiB and 160 GiB disk free. Python preflight() reported 4083 then 3783 MiB, below 4096 MiB. Stopped before launching. No application terminated. Ran .venv/Scripts/python.exe -m unittest discover -s tests -k test_configuration -k test_isolation -v (2 passed). No full fit attempted. BTL-PC-BASE-001 and validation pending. Next verify fresh memory headroom and PADUM status. Full regression and validation work remain.
+
+### PADUM probe follow-up · 2026-12-21
+
+Read-only ssh padum, qstat -xf 1198897 and cat dvprobe.o1198897 confirmed F, exit 127. PBS queued 14:09:29, started 16:05:20 IST (1:55:51 wait), reported walltime 1 s. NVIDIA A100 80GB PCIe, 81920 MiB, driver 595.71.05. GPU query passed before python3.11 was missing from the batch PATH. Login-node readlink -f .venv/bin/python resolves to /usr/bin/python3.11 and reports 3.11.11. Compute-node availability of this absolute path remains unknown. Check interpreter availability under allocation before fitting. CUDA tensor execution unverified. No further submissions.
+
+### Phase 7 · GPU runtime recovery · 2026-12-21
+
+Read the user-provided local PreferenceRank PROJECT_LOG.md and scripts read-only. Its successful A100 workflow used shared Python 3.11 and CUDA 11.8 with an older torch. Its V100 debug workaround needed Python 3.10 due to older glibc. PBS qstat -Qf confirmed the departmental project has a zero standard-queue limit. The earlier suggestion that waiting for a standard slot would resolve that limit was incorrect. Do not infer equivalent environments across node types.
+
+The prior login host venv used an absolute system Python path. Replaced the PBS script's PATH lookup and .venv reference with the scratch runtime311/bin/python interpreter. Added an explicit verify stage that exits before any fitting. No changes to PreferenceRank or other environments. Refreshed README.md, hpc/job.sh, hpc/stage.py and hpc/copy_cuda.py.
+
+Direct package-host probes on the login node timed out. The default Conda channels requested terms acceptance, which was not granted or attempted. Used the cached conda-forge packages with conda create --offline --override-channels -c conda-forge -p "$PWD/runtime311" python=3.11.18 pip. Verified Python 3.11.18 and pip 26.3 in the isolated scratch environment. Selected official torch 2.6.0+cu118 and torchvision 0.21.0+cu118 based on the observed A100 and driver 595.71.05, PyTorch's previous versions index and NVIDIA CUDA backward compatibility. No version changes in the Windows venv.
+
+Used pip download --no-deps with CPython 3.11 Linux wheel tags and the official PyTorch cu118 index. Compared Linux distribution metadata. Copied only ten matching NVIDIA CUDA 11 dependency distributions from an existing shared installation with RECORD hash verification in the new runtime. NCCL required 2.21.5 instead of the cached 2.20.5. Obtained that wheel and Triton 3.2.0 from the official PyTorch index after PyPI timeouts. Packed 88 smaller wheels for offline transfer. Used scp then sftp reput to resume interrupted PyTorch transfer and put for new files. Verified torch SHA-256 and job.sh hash bd17ed9d13074c4371d4e67afbfc5b2e121793f756931fa9f1076ef22662d792, checked bash -n and compiled local HPC Python scripts. No training authorization implied by the environment-only verification request.
+
+All five transferred package files passed sha256sum -c (torch, torchvision, Triton, NCCL and packages.tar). Installed via runtime311/bin/python -m pip install --no-index --find-links . --find-links wheels with torch 2.6.0+cu118, torchvision 0.21.0+cu118, anomalib[clip] 2.1.0, timm 1.0.32, TensorBoard and python-dotenv. Initial pip check clean but eager Anomalib video imports needed requests. Added requests 2.34.2 from the wheelhouse and reran pip check, hpc.verify_inputs and imports. Verified torch, torchvision, CUDA build 11.8, Patchcore, Padim and Engine on login host. No GPU compute on login node. Saved remote linux.lock, retrieved via scp and replaced the packaging local build path with verified version 26.4 in requirements-linux-cu118.lock. The staged model code remains at the original Phase 7 revision with updated environment scripts.
+
+One authorized verification-only PBS job 1199582, submitted 19:31:49 IST with STAGE=verify, same A100 node class, 1 GPU, 2 CPUs, 4 GB host memory, 5-minute limit, joined log dvverify.o1199582. At 19:32:43 qstat -xf and qstat -T showed Q (insufficient free nodes), no start estimate. This checks imports and CUDA matrix multiplication only. GPU smoke and full fit remain pending, separately gated. Do not resubmit while queued.

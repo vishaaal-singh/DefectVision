@@ -109,7 +109,24 @@ export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
 sha256sum data/raw/bottle.tar.xz manifests/bottle.csv
 ```
 
-Use Python 3.11 to create .venv on Linux. Select the official PyTorch 2.6.0 and torchvision 0.21.0 CUDA wheels only after checking the allocated driver. Keep Anomalib 2.1.0, timm 1.0.32 and the direct dependencies in requirements.txt except the Windows CPU wheel pins. For offline installs use a compatible Linux wheelhouse with pip install --no-index --find-links. Run .venv/bin/python -m pip check and .venv/bin/python -m hpc.verify_inputs. Extract only train/good and the fixed validation input bottle/test/broken_large/004.png under data/mvtec_ad/ before running the GPU stages.
+Use a shared, self-contained Python runtime. The original login-node venv pointed to a system interpreter that was unavailable by name in PBS. Create the runtime in the staged directory using cached conda-forge packages where available.
+
+```bash
+conda create --offline --override-channels -c conda-forge -y -p "$PWD/runtime311" python=3.11.18 pip
+py="$PWD/runtime311/bin/python"
+"$py" -V
+```
+
+For the probed A100 driver, use [official CUDA 11.8 wheels](https://pytorch.org/get-started/previous-versions/) for torch 2.6.0 and torchvision 0.21.0, with Linux CPython 3.11 dependencies. Keep the same Anomalib 2.1.0 and timm 1.0.32 pins as the local runtime. Never install the Windows CPU lock on PADUM. For an offline installation verify transfer hashes, then point pip at the Linux wheelhouse. When reusing locally installed matching NVIDIA distributions, `"$py" -I hpc/copy_cuda.py "$SOURCE_SITE_PACKAGES"` verifies version pins and RECORD hashes and copies into runtime311 only. Supply NCCL 2.21.5 and Triton 3.2.0 separately in the wheelhouse.
+
+```bash
+"$py" -m pip install --no-index --find-links "$WHEELHOUSE" -r requirements-linux-cu118.lock
+"$py" -m pip check
+"$py" -m hpc.verify_inputs
+"$py" -m pip freeze > linux.lock
+```
+
+Extract only train/good and the fixed validation input bottle/test/broken_large/004.png under data/mvtec_ad/ before running the GPU stages.
 
 Load the PBS environment with source /etc/profile. Use qstat -Q and qstat -Qf to confirm the approved queue. Supply project, queue, node constraints and walltime privately. Submit each authorized stage separately from the project directory. The following template requires site-approved values and an explicit stage.
 
@@ -119,6 +136,6 @@ qstat -f "$JOB_ID"
 qstat -xf "$JOB_ID"
 ```
 
-Use probe for driver discovery. Use smoke only after approval and environment setup. Require a successful smoke job and separate approval before baseline. Check Exit_status, timestamps and resources_used. Preserve the PBS output log alongside artifacts/<job-id>/bottle/<mode> and hash it before retrieval. Transfer the run directory and logs with scp. Check SHA256SUMS and log hashes locally before loading the trusted artifact.
+Use probe for driver discovery and verify for package and CUDA execution checks. Both exit before fitting. Use smoke only after approval and environment setup. Require a successful smoke job and separate approval before baseline. Check Exit_status, timestamps and resources_used. Preserve the PBS output log alongside artifacts/<job-id>/bottle/<mode> and hash it before retrieval. Transfer the run directory and logs with scp. Check SHA256SUMS and log hashes locally before loading the trusted artifact.
 
 For the portability check run scripts.predict with the retrieved model.pt, --image data/mvtec_ad/bottle/test/broken_large/004.png and --output pointing to a new CPU result directory. Run python -m hpc.compare with the GPU and CPU result directories in that order. Compare the same artifact only. The check uses an absolute tolerance of 0.001 near zero plus a relative allowance of 0.0001 for float32 backend variation. Investigate failures before changing tolerances.

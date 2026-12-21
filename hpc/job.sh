@@ -5,21 +5,24 @@ cd "${PBS_O_WORKDIR:?}"
 echo "Job ${PBS_JOBID:?} stage ${STAGE:?}"
 date -u
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
-python3.11 -V
+py="$PWD/runtime311/bin/python"
+export PYTHONNOUSERSITE=1
+unset PYTHONPATH PYTHONHOME
+"$py" -V
 if [[ "$STAGE" == probe ]]; then
     exit 0
 fi
+export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
+export DEFECTVISION_COMMIT="$(cat COMMIT)"
+export OMP_NUM_THREADS=4
+"$py" -m pip check
+"$py" -m hpc.verify_gpu
 case "$STAGE" in
+    verify) exit 0 ;;
     smoke) flags=(--smoke); mode=smoke ;;
     baseline) flags=(); mode=full ;;
     *) exit 2 ;;
 esac
-export HF_HOME="$PWD/hf" HF_HUB_OFFLINE=1
-export DEFECTVISION_COMMIT="$(cat COMMIT)"
-export OMP_NUM_THREADS=4
-py="$PWD/.venv/bin/python"
-"$py" -m pip check
-"$py" -m hpc.verify_gpu
 output="artifacts/$PBS_JOBID"
 run="$output/bottle/$mode"
 "$py" -m scripts.train "${flags[@]}" --device cuda --output "$output"
