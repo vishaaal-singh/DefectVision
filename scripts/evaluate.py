@@ -39,7 +39,12 @@ def patchcore_inputs(args):
         raise ValueError("Expected a full PatchCore fit")
     cfg = meta["config"]
     digest = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
-    expected = config(args.config)
+    cpu = cfg["device"] == "cpu"
+    expected = config(args.config, allow_full_cpu=cpu)
+    if cpu and (cfg != expected or args.experiment_id != "BTL-PC-BASE-001"
+                or meta.get("experiment_id") != args.experiment_id
+                or meta.get("model_sha256") != args.model_sha256):
+        raise ValueError("Unexpected CPU baseline identity")
     if (digest != meta["config_sha256"] or "count" in cfg
             or any(cfg[k] != v for k, v in expected.items()
                    if k not in {"root", "manifests", "output", "workers"})):

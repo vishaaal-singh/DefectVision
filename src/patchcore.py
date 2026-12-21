@@ -16,7 +16,7 @@ from src.dataset import ManifestDataset, REFERENCE, SIZE, preprocess
 CONFIG = Path(__file__).resolve().parents[1] / "configs/patchcore.json"
 
 
-def config(path=CONFIG, smoke=False, **overrides):
+def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, **overrides):
     cfg = json.loads(Path(path).read_text())
     small = cfg.pop("smoke")
     if smoke:
@@ -29,8 +29,13 @@ def config(path=CONFIG, smoke=False, **overrides):
             or cfg["weights"] != timm.get_pretrained_cfg(cfg["backbone"]).hf_hub_id
             or (smoke and not 0 < cfg["count"] < REFERENCE[cfg["category"]][0])):
         raise ValueError("Invalid PatchCore configuration")
-    if not smoke and ("count" in cfg or cfg["device"] != "cuda"):
-        raise ValueError("Full fitting requires CUDA. Use --smoke locally.")
+    if allow_full_cpu:
+        if smoke or cfg != config(CONFIG) or cfg["category"] != "bottle":
+            raise ValueError("CPU fallback requires the unchanged full Bottle configuration")
+        cfg.update(device="cpu", batch_size=1, threads=4, workers=0,
+                   output="artifacts/BTL-PC-BASE-001")
+    elif not smoke and ("count" in cfg or cfg["device"] != "cuda"):
+        raise ValueError("Use CUDA, --smoke or the guarded CPU baseline launcher.")
     return cfg
 
 
@@ -112,6 +117,8 @@ def fit(cfg):
             bank = patches.new_empty((len(indices) * 784, 1536))
         bank[offset:offset + len(patches)].copy_(patches)
         offset += len(patches)
+        if device == "cpu" and "count" not in cfg and (offset // 784 % 25 == 0 or offset == len(bank)):
+            print(f"Collected {offset // 784}/{len(indices)}", flush=True)
         model.memory_bank = patches.new_empty(0)
         del patches
     if offset != len(bank):

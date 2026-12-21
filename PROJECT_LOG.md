@@ -294,3 +294,11 @@ python -m unittest discover -s tests -v -k test_normalization -k test_filter -k 
 ### Recommendation 2 — possible but inefficient
 
 Estimate only. Scaling corrected sampling durations by (N × D × K) gives 920–973 seconds for full selection, plus about 31 seconds for linear collection and a few seconds for setup and projection. Allow roughly 15–25 minutes overall at batch 1 for thermal throttling, bandwidth and larger working sets. This planning range is not a confidence interval. The measured 64-image peak plus expected growth of the raw and projected buffers and extra temporary space suggests roughly 2–2.5 GiB working set could suffice, with uncertainty from paging and allocation lifetimes. No 209-image measurement or batch-8 safety guarantee. Prefer PADUM for repeated experiments. If the queue remains long, discuss a separately authorized CPU fallback with fresh RAM preflight, the same scientific settings and a live watchdog. Do not bypass the current full-CPU guard without approval.
+
+## Phase 7F preflight · 2026-12-21 · Blocked before launch
+
+Four ssh padum qstat checks timed out during SSH connection. Last confirmed PBS state Q from Phase 7E, current status unknown. V100 alternative retry schedule observed paused. No submission, cancellation or queue change.
+
+Prepared scripts/cpu_baseline.py, scripts/benchmark_fit.py, scripts/train.py, src/patchcore.py, scripts/evaluate.py and tests/test_patchcore.py. Explicit guarded CPU entry point is python -m scripts.cpu_baseline --allow-full-cpu. Default full training stays CUDA. Added direct worker watchdog, 1800 MiB stop floor, 2100 second limit, projection timing, metadata and CPU identity checks. Worker and full evaluation remain unverified.
+
+Get-CimInstance, Get-PSDrive and Get-Process confirmed initial available RAM around 3.48 GiB and 160 GiB disk free. Python preflight() reported 4083 then 3783 MiB, below 4096 MiB. Stopped before launching. No application terminated. Ran .venv/Scripts/python.exe -m unittest discover -s tests -k test_configuration -k test_isolation -v (2 passed). No full fit attempted. BTL-PC-BASE-001 and validation pending. Next verify fresh memory headroom and PADUM status. Full regression and validation work remain.

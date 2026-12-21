@@ -24,7 +24,7 @@ def available():
     return status[2] // MIB
 
 
-def peak_mib(handle):
+def working_set_mib(handle):
     # PROCESS_MEMORY_COUNTERS: two DWORDs followed by eight SIZE_T fields.
     class Counters(ct.Structure):
         _fields_ = [("size", ct.c_uint32), ("faults", ct.c_uint32),
@@ -32,7 +32,11 @@ def peak_mib(handle):
     counters = Counters()
     if not ct.windll.psapi.GetProcessMemoryInfo(ct.c_void_p(handle), ct.byref(counters), ct.sizeof(counters)):
         raise ct.WinError()
-    return round(counters.peak / MIB, 2)
+    return round(counters.rest[0] / MIB, 2), round(counters.peak / MIB, 2)
+
+
+def peak_mib(handle):
+    return working_set_mib(handle)[1]
 
 
 def worker(count):

@@ -6,6 +6,8 @@ import os
 import platform
 from importlib.metadata import version
 from pathlib import Path
+from time import perf_counter
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -14,14 +16,55 @@ from PIL import Image
 from src.patchcore import CONFIG, config, fit, infer, partition, reload_model
 
 
+def full_cpu(cfg):
+    from anomalib.models.components.sampling.k_center_greedy import SparseRandomProjection
+    from hpc.verify_inputs import REVISION, verify
+
+    verify()
+    data, fingerprint = partition(cfg, "fit")
+    ids = [r["sample_id"] for r in data.rows]
+    if len(ids) != 209 or len(set(ids)) != 209:
+        raise ValueError("Expected all 209 normal Bottle images")
+    timing = {}
+    original_fit = SparseRandomProjection.fit
+    original_transform = SparseRandomProjection.transform
+
+    def start_projection(self, embedding):
+        timing["start"] = perf_counter()
+        return original_fit(self, embedding)
+
+    def transform(self, embedding):
+        projected = original_transform(self, embedding)
+        timing["seconds"] = perf_counter() - timing["start"]
+        timing["shape"] = list(projected.shape)
+        return projected
+
+    with patch.object(SparseRandomProjection, "fit", start_projection), \
+         patch.object(SparseRandomProjection, "transform", transform):
+        model, meta = fit(cfg)
+    if (meta["fit_ids"] != ids or meta["manifest_sha256"] != fingerprint
+            or meta["embeddings"] != [163856, 1536] or timing["shape"] != [163856, 296]
+            or meta["bank"] != [16385, 1536] or meta["bank_bytes"] != 100669440
+            or model.memory_bank.dtype != torch.float32):
+        raise ValueError("Unexpected CPU baseline geometry or inventory")
+    meta.update(experiment_id="BTL-PC-BASE-001", weight_revision=REVISION,
+                git_commit=os.environ["DEFECTVISION_COMMIT"], projected=timing["shape"],
+                projection_s=timing["seconds"], sampling_s=meta["coreset_s"] - timing["seconds"])
+    return model, meta
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default=CONFIG)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--allow-full-cpu", action="store_true")
     for name in ("category", "device", "root", "manifests", "output"):
         parser.add_argument("--" + name)
     args = vars(parser.parse_args())
     smoke = args.pop("smoke")
+    cpu = args["allow_full_cpu"]
+    if cpu and (os.environ.get("DV_CPU_PARENT") != str(os.getppid()) or os.environ.get("HF_HUB_OFFLINE") != "1"):
+        parser.error("Use python -m scripts.cpu_baseline --allow-full-cpu")
     cfg = config(args.pop("config"), smoke, **args)
     out = Path(cfg["output"]) / cfg["category"] / ("smoke" if smoke else "full")
     out.mkdir(parents=True, exist_ok=True)
@@ -36,7 +79,7 @@ def main():
         verify()
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
-    model, meta = fit(cfg)
+    model, meta = full_cpu(cfg) if cpu else fit(cfg)
     meta["config_sha256"] = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     if cfg["device"] == "cuda":
         torch.cuda.synchronize()
@@ -49,13 +92,17 @@ def main():
                 format="torch state_dict with config and memory_bank", smoke=smoke)
     torch.save(dict(config=cfg, bank=meta["bank"], state=model.state_dict()), artifact)
     meta["artifact_bytes"] = artifact.stat().st_size
-    if smoke:
+    if smoke or cpu:
+        with artifact.open("rb") as stream:
+            meta["model_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
         validation, _ = partition(cfg, "validation")
         row = validation.rows[0]
         with Image.open(validation.root / row["image_path"]) as image:
             score, raw, _ = infer(model, image)
             del model
-            restored, _ = reload_model(artifact, cfg["device"])
+            restored, embedded = reload_model(artifact, cfg["device"])
+            if embedded != cfg or list(restored.memory_bank.shape) != meta["bank"]:
+                raise ValueError("Reloaded configuration or bank differs")
             other, other_raw, _ = infer(restored, image)
         meta["reload"] = dict(sample=row["sample_id"], score_delta=abs(score-other),
                               max_map_delta=float(np.abs(raw-other_raw).max()), atol=1e-6, rtol=0)

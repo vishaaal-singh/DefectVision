@@ -15,6 +15,13 @@ RUN = Path("artifacts/patchcore/bottle/smoke")
 
 class PipelineTests(unittest.TestCase):
     def test_configuration(self):
+        cpu = config(allow_full_cpu=True)
+        self.assertEqual((cpu["device"], cpu["batch_size"], cpu["threads"], cpu["workers"]),
+                         ("cpu", 1, 4, 0))
+        self.assertEqual(config()["device"], "cuda")
+        for override in (dict(smoke=True), dict(category="screw"), dict(ratio=.2)):
+            with self.assertRaises(ValueError):
+                config(allow_full_cpu=True, **override)
         self.assertEqual(config()["batch_size"], 8)
         self.assertNotIn("count", config())
         self.assertEqual(config(smoke=True)["count"], 8)
