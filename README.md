@@ -2,9 +2,19 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — Full PatchCore baselines for Bottle, Metal Nut and Screw and full Bottle PaDiM have passed fitting, CPU portability, validation and repeated CPU benchmarks. Calibration candidates and comparison reports are saved. Final selection, ablations and held-out evaluation are pending.
+**Status** — All six full Bottle, Metal Nut and Screw PatchCore/PaDiM baselines passed fitting, CPU portability, validation and repeated CPU benchmarks. Calibration candidates and comparison reports are saved. Final selection, ablations and held-out evaluation are pending.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
+
+## Six-model validation comparison
+
+Full Metal Nut and Screw PaDiM models from PBS jobs 1201830 and 1201831 are in artifacts/phase11b-retrieved/{category}/full/. After checking SHA256SUMS, reproduce their validation and latency using the multi-category commands below with this model directory and `--algorithm padim`. Experiment IDs are MNT-PD-BASE-001 and SCR-PD-BASE-001. Generate the six-model report from saved verified outputs with a fresh output folder.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.compare_six --output artifacts/evaluation/six-model-comparison
+```
+
+The comparison reports identical frozen category inventories for each algorithm pair, separate validation thresholds, ranking and threshold-dependent metrics, fitting resources and repeated CPU latency. PatchCore has higher validation pixel AP/F1 in each category, while PaDiM has lower CPU latency. Both configurations remain candidates pending reviewed final selection.
 
 ## Multi-category PatchCore validation
 

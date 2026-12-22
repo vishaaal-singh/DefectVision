@@ -26,7 +26,7 @@ Report image and pixel AUROC, precision, recall and F1, plus image confusion mat
 
 ## December 2026 targets (4–5 hours daily)
 
-Progress on December 22: Bottle PatchCore and PaDiM baselines and comparison completed. Metal Nut and Screw PatchCore baselines, validation calibration, CPU latency and cross-category comparison completed in Phase 11A. The planned coreset/resolution ablations, reviewed model selection, held-out evaluation and application remain pending.
+Progress on December 22: all six Bottle, Metal Nut and Screw PatchCore/PaDiM baselines, validation calibrations, CPU latency and cross-category comparison completed through Phase 11B. The planned ablations, reviewed model selection, held-out evaluation and application remain pending.
 
 - 21 — Initialize, verify environment and data, split, smoke-test features and Bottle baseline, seek validation heatmaps on verified compute.
 - 22 — Compare PaDiM and extend categories as time allows.

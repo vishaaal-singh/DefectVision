@@ -1,6 +1,6 @@
 # Experiment registry
 
-Bottle PatchCore and PaDiM, Metal Nut PatchCore, and Screw PatchCore full fitting, portability, validation and CPU benchmarks completed. Held-out evaluation pending.
+All six full Bottle, Metal Nut and Screw PatchCore/PaDiM fits, portability, validation and CPU benchmarks completed. Held-out evaluation pending.
 
 ## BTL-PD-SMOKE-001 · 2026-12-22 · Passed
 
@@ -219,3 +219,86 @@ Artifacts artifacts/phase11a-retrieved/screw/full/; raw predictions, calibration
 
 Screw median mask area 164.5 pixels versus Bottle 2329.5 and Metal Nut 2072.5, with much lower pooled pixel AP/F1 and median defective IoU zero. This supports the small-defect localization hypothesis on validation; category texture, defect diversity, and imbalance also differ, so causation is unestablished. Screw pixel AUROC remains high despite low AP and recall; its positive pixels are sparse. Metal Nut flip/020 localized strongly, color/004 missed all 227 defective pixels. Screw thread_top/019 had TP 274, FP 108, FN 100; manipulated_front/002 missed all 119 defective pixels. Bottle contamination/010 was a strong example while contamination/007 over-localized (6666 FP). All normal validation masks were empty across categories. Independent thresholds have category-specific raw units. Results remain validation-only.
 Comparison tables, plots and selected examples in artifacts/evaluation/patchcore-category-comparison/. No held-out, ablation, new algorithm or final selection.
+
+## MNT-PD-BASE-001 ? 2026-12-22 ? Passed
+
+metal_nut, all 220 normal fit images and 30 frozen validation images. ResNet-18 layers 1?3, 100 selected channels, 224 square, float32, seed 42, batch 8, two fitting threads, workers 0, covariance diagonal regularization 0.01 plus 1e-5. Source 76696fcb0776d7d0a7253d586bb171c33ed50110, config SHA-256 f6dc2f7c5644e85d3cfabe7ddd3aca81d0fbbf5772e4d21cc74cdd66c8746739, manifest 396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6, weights 491b427b45c94c7fb0e78b5474cc919aff584bbf / 80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612.
+PBS 1201830, one V100 32 GB, two CPUs, 12 GB host RAM, debug 30 minutes. Queue wait 1 s, walltime 72 s, CPU 52 s, PBS memory 1199744 KB, exit 0. Verified runtime Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}, driver 550.90.07, CUDA 11.8, glibc 2.17.
+First features {'layer1': [8, 64, 56, 56], 'layer2': [8, 128, 28, 28], 'layer3': [8, 256, 14, 14]}; embeddings [220, 100, 56, 56], mean [100, 3136], inverse covariance [3136, 100, 100], finite float32 CUDA, selected indices and complete ordered fitting IDs in metadata. Synchronized setup 0.926754 s, collection 8.339641 s, Gaussian 4.157736 s, total 13.424131 s. Peak allocated 933287936 bytes, reserved 1107296256 bytes. Artifact 137881912 bytes, SHA-256 d5b933a4bb2dee99cff3020b2a089d45fc8da9971506835adbf2a262b7d5f944. Strict reload [{'sample': 'metal_nut/test/bent/006', 'score_delta': 1.9073486328125e-06, 'max_map_delta': 4.76837158203125e-06, 'max_tolerance_fraction': 0.2327864021062851, 'atol': 1e-05, 'rtol': 1e-06}].
+All five source/local hashes verified before load, CPU portability on metal_nut/test/bent/006 passed unchanged atol 0.001, rtol 0.0001. GPU 25.904579162597656, CPU 25.90458106994629, score delta 1.9073486328125e-06, max map delta 0.00011157989501953125, mean 1.1153538252983708e-05.
+Independent raw F1-max thresholds, image 23.379392623901367, pixel 17.894336700439453, equality positive, lowest tied threshold. Calibration reload reproduced all decisions/masks. Validation only.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 0.972222 | 0.954682 |
+| average_precision | 0.993247 | 0.624025 |
+| precision | 0.923077 | 0.589447 |
+| recall | 1 | 0.879863 |
+| f1 | 0.96 | 0.705954 |
+| accuracy | 0.933333 | 0.913478 |
+| fpr | 0.333333 | 0.082023 |
+| fnr | 0 | 0.120137 |
+| iou | 0.923077 | 0.54554 |
+| tp | 24 | 156342 |
+| tn | 4 | 1.2187e+06 |
+| fp | 2 | 108893 |
+| fn | 0 | 21347 |
+
+CPU batch 1, four threads, 5 warmups, 60 measurements, same two-cycle protocol.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 17.770 | 17.713 | 0.940 | 19.001 |
+| forward_ms | 60.917 | 61.605 | 5.724 | 65.168 |
+| end_to_end_ms | 78.713 | 79.911 | 6.030 | 83.857 |
+
+Model and scheduler log under artifacts/phase11b-retrieved/metal_nut/, validation artifacts artifacts/evaluation/MNT-PD-BASE-001/, latency artifacts/evaluation/MNT-PD-BASE-001-latency/.
+
+## SCR-PD-BASE-001 ? 2026-12-22 ? Passed
+
+screw, all 320 normal fit images and 40 frozen validation images. ResNet-18 layers 1?3, 100 selected channels, 224 square, float32, seed 42, batch 8, two fitting threads, workers 0, covariance diagonal regularization 0.01 plus 1e-5. Source 76696fcb0776d7d0a7253d586bb171c33ed50110, config SHA-256 4913e78f866aeebc7f626ded5026c7477f6394576f95d9175b9696243278023a, manifest 7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83, weights 491b427b45c94c7fb0e78b5474cc919aff584bbf / 80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612.
+PBS 1201831, one V100 32 GB, two CPUs, 12 GB host RAM, debug 30 minutes. Queue wait 1 s, walltime 69 s, CPU 58 s, PBS memory 1207328 KB, exit 0. Verified runtime Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}, driver 550.90.07, CUDA 11.8, glibc 2.17.
+First features {'layer1': [8, 64, 56, 56], 'layer2': [8, 128, 28, 28], 'layer3': [8, 256, 14, 14]}; embeddings [320, 100, 56, 56], mean [100, 3136], inverse covariance [3136, 100, 100], finite float32 CUDA, selected indices and complete ordered fitting IDs in metadata. Synchronized setup 0.790587 s, collection 9.783087 s, Gaussian 0.736342 s, total 11.310016 s. Peak allocated 1057871872 bytes, reserved 1231028224 bytes. Artifact 137881912 bytes, SHA-256 3e268f58a2770a2c37df918ee9fd82cce9750ff4325aa00552276f3c3e6af1aa. Strict reload [{'sample': 'screw/test/manipulated_front/002', 'score_delta': 0.0, 'max_map_delta': 7.62939453125e-06, 'max_tolerance_fraction': 0.2517010569572449, 'atol': 1e-05, 'rtol': 1e-06}].
+All five source/local hashes verified before load, CPU portability on screw/test/manipulated_front/002 passed unchanged atol 0.001, rtol 0.0001. GPU 39.936866760253906, CPU 39.93684005737305, score delta 2.6702880859375e-05, max map delta 0.0001392364501953125, mean 1.1594196621445008e-05.
+Independent raw F1-max thresholds, image 25.41365623474121, pixel 32.90570068359375, equality positive, lowest tied threshold. Calibration reload reproduced all decisions/masks. Validation only.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 0.766667 | 0.974004 |
+| average_precision | 0.863902 | 0.107202 |
+| precision | 0.852941 | 0.18271 |
+| recall | 0.966667 | 0.247939 |
+| f1 | 0.90625 | 0.210384 |
+| accuracy | 0.85 | 0.995052 |
+| fpr | 0.5 | 0.00295648 |
+| fnr | 0.0333333 | 0.752061 |
+| iou | 0.828571 | 0.117558 |
+| tp | 29 | 1323 |
+| tn | 5 | 1.99579e+06 |
+| fp | 5 | 5918 |
+| fn | 1 | 4013 |
+
+CPU batch 1, four threads, 5 warmups, 80 measurements, same two-cycle protocol.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 18.437 | 18.478 | 1.205 | 20.198 |
+| forward_ms | 60.593 | 60.725 | 6.479 | 65.407 |
+| end_to_end_ms | 79.055 | 79.752 | 6.754 | 84.495 |
+
+Model and scheduler log under artifacts/phase11b-retrieved/screw/, validation artifacts artifacts/evaluation/SCR-PD-BASE-001/, latency artifacts/evaluation/SCR-PD-BASE-001-latency/.
+
+## Six-model comparison ? 2026-12-22
+
+Independent category/model thresholds. PatchCore uses WideResNet-50-2 and PaDiM uses ResNet-18. All pairs share the frozen category fitting and validation inventories.
+
+| Category | Model | Image AUROC | Image F1 | Pixel AUROC | Pixel AP | Pixel F1 | Pixel IoU | Fit s | CPU forward ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| bottle | PatchCore | 1 | 1 | 0.9839 | 0.6672 | 0.6779 | 0.5128 | 38.97 | 346.5 |
+| bottle | PaDiM | 1 | 1 | 0.98 | 0.5837 | 0.6401 | 0.4707 | 15.75 | 58.94 |
+| metal_nut | PatchCore | 0.9722 | 0.9787 | 0.9874 | 0.896 | 0.8399 | 0.724 | 56.07 | 367.8 |
+| metal_nut | PaDiM | 0.9722 | 0.96 | 0.9547 | 0.624 | 0.706 | 0.5455 | 13.42 | 60.92 |
+| screw | PatchCore | 0.9767 | 0.9677 | 0.9887 | 0.296 | 0.3522 | 0.2138 | 65.75 | 478.5 |
+| screw | PaDiM | 0.7667 | 0.9062 | 0.974 | 0.1072 | 0.2104 | 0.1176 | 11.31 | 60.59 |
+
+PatchCore has higher pooled pixel AP/F1 across all three validation categories; PaDiM has much lower repeated CPU latency and fitting time. PaDiM Screw image AUROC and pixel AP/F1 are weaker on this validation set. Complete detector configurations differ in backbone and feature grid. No final selection, tuning, held-out generalization claim or ablation. Full CSV/JSON and grouped plot in artifacts/evaluation/six-model-comparison/.
