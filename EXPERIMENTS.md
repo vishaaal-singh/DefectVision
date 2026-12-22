@@ -2,13 +2,17 @@
 
 Local CPU diagnostics, GPU smoke, full Bottle PatchCore fitting, CPU artifact portability and validation evaluation completed. Held-out evaluation pending.
 
-## BTL-PD-SMOKE-001 · 2026-12-22 · Prepared
+## BTL-PD-SMOKE-001 · 2026-12-22 · Passed
 
-PaDiM direct Anomalib 2.1.0 implementation using ResNet-18, ImageNet timm/resnet18.a1_in1k, layers 1–3, 224 square, 100 deterministic channels, seed 42, batch 1, four CPU threads. Same eight fitting IDs as the PatchCore smoke. Covariance fitting uses 0.01 plus 0.00001 diagonal regularization. Expected embedding [8,100,56,56], mean [100,3136], inverse covariance [3136,100,100]. Pretrained weight authorization, local fitting and artifact verification pending. No smoke performance metrics or thresholds.
+PaDiM direct Anomalib 2.1.0 implementation using ResNet-18, ImageNet timm/resnet18.a1_in1k revision 491b427b45c94c7fb0e78b5474cc919aff584bbf, SHA-256 80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612 (46,807,446 bytes). Layers 1–3, 224 square, 100 deterministic channels, seed 42, batch 1, four CPU threads. Exact eight fitting IDs match PatchCore smoke (163, 028, 006, 189, 070, 062, 057, 035). Actual feature shapes [1,64,56,56], [1,128,28,28], [1,256,14,14], embedding [8,100,56,56], mean [100,3136], covariance and inverse [3136,100,100], finite float32. Covariance regularization 0.01 plus 0.00001 diagonal. Selected indices in metadata.json.
+
+Setup 0.294 s, embedding collection 0.371 s, Gaussian fit 0.930 s, total 1.595 s. Peak process working set including reload 1145.05 MiB. Windows Python 3.11.9, torch 2.6.0+cpu, torchvision 0.21.0+cpu, timm 1.0.32, Anomalib 2.1.0, NumPy 2.4.6, Pillow 13.0.0. Artifact 137,880,568 bytes, SHA-256 ceeb218ec381b649c360c2216011da90c74e5c56087ea986dec1c9ba7197c385.
+
+Strict reload verified every state tensor exactly. Five matching validation raw maps and scores reproduced within atol 1e-5 and rtol 1e-6 (largest score delta 0.000015259, largest map delta 0.000030518). Raw scores for broken_large/004, broken_small/003, contamination/002, good/000 and good/001 were 240.092331, 197.577194, 163.180511, 80.896584, 82.232628 respectively. Maps and visualizations under artifacts/padim/bottle/smoke/validation/. Computational diagnostic only; no performance metrics or calibration. All 23 offline regression tests passed.
 
 ## BTL-PD-BASE-001 · Pending
 
-Proposed PaDiM on all 209 normal Bottle fitting images, frozen manifest and preprocessing, ResNet-18 layers 1–3, 100 channels, seed 42, float32, batch 8, CUDA with v100env. Full Gaussian statistics and output storage estimates in Phase 10A log. GPU submission requires a later authorized phase.
+Proposed PaDiM on all 209 normal Bottle fitting images, frozen manifest and preprocessing, ResNet-18 layers 1–3, 100 channels, seed 42, float32, batch 8, CUDA with v100env. Expected [209,100,56,56] embedding and same Gaussian geometry. Proposed one V100 32 GB, two CPUs, 12 GB host memory and 30 minutes in debug. Full Gaussian statistics and output storage estimates in Phase 10A log. GPU submission requires a later authorized phase.
 
 ## BTL-PC-CPU-FEAS-001 · 2026-12-21 · Completed
 

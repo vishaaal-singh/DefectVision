@@ -199,13 +199,18 @@ def train_padim(cfg, smoke):
     if embedded != cfg or restored.idx.tolist() != meta["selected_indices"]:
         raise ValueError("PaDiM reload configuration or indices changed")
     meta["reload"] = []
+    # Identical float32 buffers can produce a few ULPs of variation as
+    # covariance strides and BLAS kernels differ after strict reload.
+    atol, rtol = 1e-5, 1e-6
     for row, (score, raw, _) in zip(rows, before):
         with Image.open(validation.root / row["image_path"]) as image:
             other, other_raw, _ = infer(restored, image)
-        np.testing.assert_allclose(score, other, atol=1e-6, rtol=0)
-        np.testing.assert_allclose(raw, other_raw, atol=1e-6, rtol=0)
+        np.testing.assert_allclose(score, other, atol=atol, rtol=rtol)
+        np.testing.assert_allclose(raw, other_raw, atol=atol, rtol=rtol)
         meta["reload"].append(dict(sample=row["sample_id"], score_delta=abs(score-other),
-                                   max_map_delta=float(np.abs(raw-other_raw).max())))
+                                   max_map_delta=float(np.abs(raw-other_raw).max()),
+                                   max_tolerance_fraction=float(np.max(np.abs(raw-other_raw) / (atol + rtol*np.abs(other_raw)))),
+                                   atol=atol, rtol=rtol))
     if os.name == "nt":
         import ctypes
         from scripts.benchmark_fit import peak_mib

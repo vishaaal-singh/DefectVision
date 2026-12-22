@@ -8,9 +8,9 @@ See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [
 
 ## PaDiM comparison
 
-PaDiM uses the same manifest and input preprocessing as PatchCore with ResNet-18, layers 1–3, 100 selected channels and position-specific Gaussian statistics. The pretrained weight revision, digest and size must be pinned in configs/padim.json after the authorized download.
+PaDiM uses the same manifest and input preprocessing as PatchCore with ResNet-18, layers 1–3, 100 selected channels and position-specific Gaussian statistics. The verified ImageNet weight source is timm/resnet18.a1_in1k, with revision, digest and size pinned in configs/padim.json. The local eight-image diagnostic passed with a finite Gaussian fit, strict reload and five validation predictions.
 
-With the verified weight cache and a fresh output directory, run the eight-image local diagnostic.
+With the verified weight cache and a fresh output directory, run the eight-image local diagnostic. The recorded default artifact already exists; for a repeat use a fresh --output path and adjust prediction accordingly.
 
 ```powershell
 $env:HF_HUB_OFFLINE = '1'

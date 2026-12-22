@@ -70,9 +70,11 @@ class PadimTests(unittest.TestCase):
         meta = json.loads((RUN / "metadata.json").read_text())
         self.assertEqual(meta["embeddings"], [8, 100, 56, 56])
         self.assertEqual(model.idx.tolist(), meta["selected_indices"])
+        self.assertEqual(len(meta["reload"]), 5)
         for row in meta["reload"]:
-            self.assertLessEqual(row["max_map_delta"], 1e-6)
-            self.assertLessEqual(row["score_delta"], 1e-6)
+            self.assertEqual((row["atol"], row["rtol"]), (1e-5, 1e-6))
+            self.assertTrue(np.isfinite(row["max_map_delta"]) and np.isfinite(row["score_delta"]))
+            self.assertLessEqual(row["max_tolerance_fraction"], 1.)
         data, _ = partition(cfg, "validation")
         row = examples(data)[0]
         with Image.open(data.root / row["image_path"]) as image:

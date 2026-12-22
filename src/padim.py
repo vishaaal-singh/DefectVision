@@ -154,5 +154,8 @@ def restore(checkpoint, device):
         if state[name].shape != shape or state[name].dtype != dtype:
             raise ValueError(f"Invalid PaDiM checkpoint buffer {name}")
     model.load_state_dict(state, strict=True)
+    for name, tensor in model.state_dict().items():
+        if not torch.equal(tensor, state[name]):
+            raise ValueError(f"PaDiM checkpoint tensor changed on reload: {name}")
     check_statistics(model, cfg)
     return model.to(device).eval(), cfg
