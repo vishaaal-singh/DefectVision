@@ -1,0 +1,623 @@
+{
+  "frozen_utc": "2026-12-22T18:00:58.761206+00:00",
+  "selected": {
+    "bottle": "BTL-PC-ABL-001",
+    "metal_nut": "MNT-PC-BASE-001",
+    "screw": "SCR-PC-BASE-001"
+  },
+  "rationale": "Bottle 1% PatchCore retains validation image AUROC/AP/F1 1.0 and pixel F1 0.6735 versus 0.6779 at 10%, with 2.46x faster CPU forward and 10x smaller bank. Metal Nut and Screw PatchCore have higher validation pixel AP/F1 than their PaDiM alternatives. Selection uses validation only.",
+  "protocol": "Evaluate six baselines plus selected Bottle 1% once, preserving fitted states and validation thresholds. Equality is positive. No recalibration or tuning. Pooled pixel metrics at 224 square.",
+  "models": [
+    {
+      "experiment": "BTL-PC-BASE-001",
+      "algorithm": "PatchCore",
+      "category": "bottle",
+      "model_sha256": "63fe2ece4f482973f99f48fe1caf274d02ec48b645f2f78fc2531191652e8371",
+      "config": {
+        "category": "bottle",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "wide_resnet50_2",
+        "weights": "timm/wide_resnet50_2.racm_in1k",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "resolution": 224,
+        "ratio": 0.1,
+        "neighbors": 9,
+        "batch_size": 8,
+        "seed": 42,
+        "device": "cuda",
+        "workers": 0,
+        "output": "artifacts/1200061.pbshpc",
+        "threads": 2
+      },
+      "config_sha256": "20912b8a262cad57b5f08405a4d0431f21aaaa8995259cdad5d7112d989e09c5",
+      "manifest_sha256": "0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb",
+      "calibration_sha256": "0a97d5c1b30913ad95634f35174ce66dda38dbb683972bbfa4d56212e2ece15b",
+      "image_threshold": 43.88007736206055,
+      "pixel_threshold": 36.457489013671875,
+      "validation_metrics": {
+        "image": {
+          "auroc": 1.0,
+          "average_precision": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "iou": 1.0,
+          "accuracy": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "tp": 16,
+          "tn": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "pixel": {
+          "auroc": 0.9838932558011815,
+          "average_precision": 0.6672319903307187,
+          "precision": 0.576637387254613,
+          "recall": 0.8224240131164081,
+          "f1": 0.6779408452168489,
+          "iou": 0.5127916120576671,
+          "accuracy": 0.9647203747570456,
+          "fpr": 0.02855120949546874,
+          "fnr": 0.17757598688359189,
+          "tp": 39126,
+          "tn": 977396,
+          "fp": 28726,
+          "fn": 8448
+        },
+        "selection": {
+          "image": {
+            "threshold": 43.88007736206055,
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "candidates": 21,
+            "ties": 1,
+            "positives": 16,
+            "observations": 21
+          },
+          "pixel": {
+            "threshold": 36.457489013671875,
+            "f1": 0.6779408452168489,
+            "precision": 0.576637387254613,
+            "recall": 0.8224240131164081,
+            "candidates": 1018316,
+            "ties": 1,
+            "positives": 47574,
+            "observations": 1053696
+          }
+        }
+      }
+    },
+    {
+      "experiment": "BTL-PD-BASE-001",
+      "algorithm": "PaDiM",
+      "category": "bottle",
+      "model_sha256": "0b71c589f852018a993cf6177a3892aaed3dbf20820cd33e2adab66c4cd3808f",
+      "config": {
+        "algorithm": "PaDiM",
+        "experiment_id": "BTL-PD-BASE-001",
+        "category": "bottle",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "resnet18",
+        "weights": "timm/resnet18.a1_in1k",
+        "weight_revision": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+        "weight_sha256": "80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612",
+        "weight_bytes": 46807446,
+        "layers": [
+          "layer1",
+          "layer2",
+          "layer3"
+        ],
+        "n_features": 100,
+        "resolution": 224,
+        "seed": 42,
+        "batch_size": 8,
+        "device": "cuda",
+        "workers": 0,
+        "threads": 2,
+        "output": "artifacts/1201170.pbshpc"
+      },
+      "config_sha256": "5ac6450a5b1a0a3807f06a6c534339f45ee898b7193301c36fbec670cb082b82",
+      "manifest_sha256": "0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb",
+      "calibration_sha256": "76d7d919819393e79cfcf297ca6684620533bc67cd1b81d3c763f752a806b047",
+      "image_threshold": 42.55886459350586,
+      "pixel_threshold": 29.431642532348633,
+      "validation_metrics": {
+        "image": {
+          "auroc": 1.0,
+          "average_precision": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "iou": 1.0,
+          "accuracy": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "tp": 16,
+          "tn": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "pixel": {
+          "auroc": 0.9800416142533896,
+          "average_precision": 0.5836818018016394,
+          "precision": 0.5032485501840845,
+          "recall": 0.8791987219910035,
+          "f1": 0.6401046767874633,
+          "iou": 0.4707014325744702,
+          "accuracy": 0.9553628370991254,
+          "fpr": 0.04103577896119954,
+          "fnr": 0.12080127800899651,
+          "tp": 41827,
+          "tn": 964835,
+          "fp": 41287,
+          "fn": 5747
+        },
+        "selection": {
+          "image": {
+            "threshold": 42.55886459350586,
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "candidates": 21,
+            "ties": 1,
+            "positives": 16,
+            "observations": 21
+          },
+          "pixel": {
+            "threshold": 29.431642532348633,
+            "f1": 0.6401046767874633,
+            "precision": 0.5032485501840845,
+            "recall": 0.8791987219910035,
+            "candidates": 1029573,
+            "ties": 1,
+            "positives": 47574,
+            "observations": 1053696
+          }
+        }
+      }
+    },
+    {
+      "experiment": "MNT-PC-BASE-001",
+      "algorithm": "PatchCore",
+      "category": "metal_nut",
+      "model_sha256": "5ba61693f9c00a0f29e45ef7009e2b156b2f08f3ce1cd15391db0b850fa202fa",
+      "config": {
+        "category": "metal_nut",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "wide_resnet50_2",
+        "weights": "timm/wide_resnet50_2.racm_in1k",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "resolution": 224,
+        "ratio": 0.1,
+        "neighbors": 9,
+        "batch_size": 8,
+        "seed": 42,
+        "device": "cuda",
+        "workers": 0,
+        "output": "artifacts/1201783.pbshpc",
+        "threads": 2
+      },
+      "config_sha256": "38b54fb3e7ed0ce617cb6f2d22daf434ccd8b0b9162fafa0635798f613c7aecc",
+      "manifest_sha256": "396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6",
+      "calibration_sha256": "9797fc3b7c0143dd415e9fe0319c5ebb1910ffe657c925b06e24e33c3ea6ef53",
+      "image_threshold": 40.955326080322266,
+      "pixel_threshold": 36.7021369934082,
+      "validation_metrics": {
+        "image": {
+          "auroc": 0.9722222222222222,
+          "average_precision": 0.9940476190476188,
+          "precision": 1.0,
+          "recall": 0.9583333333333334,
+          "f1": 0.9787234042553191,
+          "iou": 0.9583333333333334,
+          "accuracy": 0.9666666666666667,
+          "fpr": 0.0,
+          "fnr": 0.041666666666666664,
+          "tp": 23,
+          "tn": 6,
+          "fp": 0,
+          "fn": 1
+        },
+        "pixel": {
+          "auroc": 0.9874331218162138,
+          "average_precision": 0.8959657271620981,
+          "precision": 0.7926035059681367,
+          "recall": 0.8931503919769935,
+          "f1": 0.8398783866384066,
+          "iou": 0.7239571929056273,
+          "accuracy": 0.9597995057397959,
+          "fpr": 0.03127996498921731,
+          "fnr": 0.10684960802300648,
+          "tp": 158703,
+          "tn": 1286064,
+          "fp": 41527,
+          "fn": 18986
+        },
+        "selection": {
+          "image": {
+            "threshold": 40.955326080322266,
+            "f1": 0.9787234042553191,
+            "precision": 1.0,
+            "recall": 0.9583333333333334,
+            "candidates": 30,
+            "ties": 1,
+            "positives": 24,
+            "observations": 30
+          },
+          "pixel": {
+            "threshold": 36.7021369934082,
+            "f1": 0.8398783866384066,
+            "precision": 0.7926035059681367,
+            "recall": 0.8931503919769935,
+            "candidates": 1385910,
+            "ties": 1,
+            "positives": 177689,
+            "observations": 1505280
+          }
+        }
+      }
+    },
+    {
+      "experiment": "SCR-PC-BASE-001",
+      "algorithm": "PatchCore",
+      "category": "screw",
+      "model_sha256": "8e500a15283cbe8e1bcc749fa16261c24bc5eb774abbe630d9e194a0b35e41a1",
+      "config": {
+        "category": "screw",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "wide_resnet50_2",
+        "weights": "timm/wide_resnet50_2.racm_in1k",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "resolution": 224,
+        "ratio": 0.1,
+        "neighbors": 9,
+        "batch_size": 8,
+        "seed": 42,
+        "device": "cuda",
+        "workers": 0,
+        "output": "artifacts/1201791.pbshpc",
+        "threads": 2
+      },
+      "config_sha256": "da0f1037912b16571494017c15e0e4c5bca5ff7bbbc6e5fe1c64ca401c554a19",
+      "manifest_sha256": "7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83",
+      "calibration_sha256": "b14767bed0e8d0f52aacb2ffb9c2fcb56191bb016966602c167bc161d53f1914",
+      "image_threshold": 29.55677032470703,
+      "pixel_threshold": 34.2605094909668,
+      "validation_metrics": {
+        "image": {
+          "auroc": 0.9766666666666668,
+          "average_precision": 0.992191659653191,
+          "precision": 0.9375,
+          "recall": 1.0,
+          "f1": 0.967741935483871,
+          "iou": 0.9375,
+          "accuracy": 0.95,
+          "fpr": 0.2,
+          "fnr": 0.0,
+          "tp": 30,
+          "tn": 8,
+          "fp": 2,
+          "fn": 0
+        },
+        "pixel": {
+          "auroc": 0.988693326127219,
+          "average_precision": 0.2959548765876286,
+          "precision": 0.3571566172221152,
+          "recall": 0.3474512743628186,
+          "f1": 0.3522371045882018,
+          "iou": 0.2137668626772743,
+          "accuracy": 0.9966024593431122,
+          "fpr": 0.0016670796481397848,
+          "fnr": 0.6525487256371814,
+          "tp": 1854,
+          "tn": 1998367,
+          "fp": 3337,
+          "fn": 3482
+        },
+        "selection": {
+          "image": {
+            "threshold": 29.55677032470703,
+            "f1": 0.967741935483871,
+            "precision": 0.9375,
+            "recall": 1.0,
+            "candidates": 40,
+            "ties": 1,
+            "positives": 30,
+            "observations": 40
+          },
+          "pixel": {
+            "threshold": 34.2605094909668,
+            "f1": 0.3522371045882018,
+            "precision": 0.3571566172221152,
+            "recall": 0.3474512743628186,
+            "candidates": 1591779,
+            "ties": 1,
+            "positives": 5336,
+            "observations": 2007040
+          }
+        }
+      }
+    },
+    {
+      "experiment": "MNT-PD-BASE-001",
+      "algorithm": "PaDiM",
+      "category": "metal_nut",
+      "model_sha256": "d5b933a4bb2dee99cff3020b2a089d45fc8da9971506835adbf2a262b7d5f944",
+      "config": {
+        "algorithm": "PaDiM",
+        "experiment_id": "MNT-PD-BASE-001",
+        "category": "metal_nut",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "resnet18",
+        "weights": "timm/resnet18.a1_in1k",
+        "weight_revision": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+        "weight_sha256": "80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612",
+        "weight_bytes": 46807446,
+        "layers": [
+          "layer1",
+          "layer2",
+          "layer3"
+        ],
+        "n_features": 100,
+        "resolution": 224,
+        "seed": 42,
+        "batch_size": 8,
+        "device": "cuda",
+        "workers": 0,
+        "threads": 2,
+        "output": "artifacts/1201830.pbshpc"
+      },
+      "config_sha256": "f6dc2f7c5644e85d3cfabe7ddd3aca81d0fbbf5772e4d21cc74cdd66c8746739",
+      "manifest_sha256": "396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6",
+      "calibration_sha256": "0ea30eec09bdf926250d7177aec7216e598668481b11efe2ea564794dfd1eeba",
+      "image_threshold": 23.379392623901367,
+      "pixel_threshold": 17.894336700439453,
+      "validation_metrics": {
+        "image": {
+          "auroc": 0.9722222222222223,
+          "average_precision": 0.993247166480862,
+          "precision": 0.9230769230769231,
+          "recall": 1.0,
+          "f1": 0.96,
+          "iou": 0.9230769230769231,
+          "accuracy": 0.9333333333333333,
+          "fpr": 0.3333333333333333,
+          "fnr": 0.0,
+          "tp": 24,
+          "tn": 4,
+          "fp": 2,
+          "fn": 0
+        },
+        "pixel": {
+          "auroc": 0.9546817721341282,
+          "average_precision": 0.6240248425442607,
+          "precision": 0.5894470940863762,
+          "recall": 0.8798631316513684,
+          "f1": 0.7059540688696029,
+          "iou": 0.5455401944295175,
+          "accuracy": 0.9134778911564626,
+          "fpr": 0.08202300256630242,
+          "fnr": 0.1201368683486316,
+          "tp": 156342,
+          "tn": 1218698,
+          "fp": 108893,
+          "fn": 21347
+        },
+        "selection": {
+          "image": {
+            "threshold": 23.379392623901367,
+            "f1": 0.96,
+            "precision": 0.9230769230769231,
+            "recall": 1.0,
+            "candidates": 30,
+            "ties": 1,
+            "positives": 24,
+            "observations": 30
+          },
+          "pixel": {
+            "threshold": 17.894336700439453,
+            "f1": 0.7059540688696029,
+            "precision": 0.5894470940863762,
+            "recall": 0.8798631316513684,
+            "candidates": 1420856,
+            "ties": 1,
+            "positives": 177689,
+            "observations": 1505280
+          }
+        }
+      }
+    },
+    {
+      "experiment": "SCR-PD-BASE-001",
+      "algorithm": "PaDiM",
+      "category": "screw",
+      "model_sha256": "3e268f58a2770a2c37df918ee9fd82cce9750ff4325aa00552276f3c3e6af1aa",
+      "config": {
+        "algorithm": "PaDiM",
+        "experiment_id": "SCR-PD-BASE-001",
+        "category": "screw",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "resnet18",
+        "weights": "timm/resnet18.a1_in1k",
+        "weight_revision": "491b427b45c94c7fb0e78b5474cc919aff584bbf",
+        "weight_sha256": "80c49dee3da4822c009c5a7fe591e9223c5a2cfcf95a4067ca4dfb5a7b89c612",
+        "weight_bytes": 46807446,
+        "layers": [
+          "layer1",
+          "layer2",
+          "layer3"
+        ],
+        "n_features": 100,
+        "resolution": 224,
+        "seed": 42,
+        "batch_size": 8,
+        "device": "cuda",
+        "workers": 0,
+        "threads": 2,
+        "output": "artifacts/1201831.pbshpc"
+      },
+      "config_sha256": "4913e78f866aeebc7f626ded5026c7477f6394576f95d9175b9696243278023a",
+      "manifest_sha256": "7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83",
+      "calibration_sha256": "0756ef7b31c56af502397d7b7fcd151a3952c8b8f0efe3b70d5d4857ae6fde97",
+      "image_threshold": 25.41365623474121,
+      "pixel_threshold": 32.90570068359375,
+      "validation_metrics": {
+        "image": {
+          "auroc": 0.7666666666666666,
+          "average_precision": 0.8639022205294827,
+          "precision": 0.8529411764705882,
+          "recall": 0.9666666666666667,
+          "f1": 0.90625,
+          "iou": 0.8285714285714286,
+          "accuracy": 0.85,
+          "fpr": 0.5,
+          "fnr": 0.03333333333333333,
+          "tp": 29,
+          "tn": 5,
+          "fp": 5,
+          "fn": 1
+        },
+        "pixel": {
+          "auroc": 0.9740040081240589,
+          "average_precision": 0.10720243716337888,
+          "precision": 0.18270957050131198,
+          "recall": 0.24793853073463268,
+          "f1": 0.21038403434841377,
+          "iou": 0.11755820152834548,
+          "accuracy": 0.9950519172512755,
+          "fpr": 0.0029564810781214407,
+          "fnr": 0.7520614692653673,
+          "tp": 1323,
+          "tn": 1995786,
+          "fp": 5918,
+          "fn": 4013
+        },
+        "selection": {
+          "image": {
+            "threshold": 25.41365623474121,
+            "f1": 0.90625,
+            "precision": 0.8529411764705882,
+            "recall": 0.9666666666666667,
+            "candidates": 40,
+            "ties": 1,
+            "positives": 30,
+            "observations": 40
+          },
+          "pixel": {
+            "threshold": 32.90570068359375,
+            "f1": 0.21038403434841377,
+            "precision": 0.18270957050131198,
+            "recall": 0.24793853073463268,
+            "candidates": 1830910,
+            "ties": 1,
+            "positives": 5336,
+            "observations": 2007040
+          }
+        }
+      }
+    },
+    {
+      "experiment": "BTL-PC-ABL-001",
+      "algorithm": "PatchCore",
+      "category": "bottle",
+      "model_sha256": "180db0e985becfedb8c1d3b360c4ae8b51b558d47cf61cfa9a11769de39c55aa",
+      "config": {
+        "category": "bottle",
+        "root": "data/mvtec_ad",
+        "manifests": "manifests",
+        "backbone": "wide_resnet50_2",
+        "weights": "timm/wide_resnet50_2.racm_in1k",
+        "layers": [
+          "layer2",
+          "layer3"
+        ],
+        "resolution": 224,
+        "ratio": 0.01,
+        "neighbors": 9,
+        "batch_size": 8,
+        "seed": 42,
+        "device": "cuda",
+        "workers": 0,
+        "output": "artifacts/1201896.pbshpc",
+        "threads": 2,
+        "experiment_id": "BTL-PC-ABL-001"
+      },
+      "config_sha256": "9ca63abdf1e014edfcabbad1b10bc9c3ef09b64bc3cc862f0b0fcc5f6a203fbc",
+      "manifest_sha256": "0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb",
+      "calibration_sha256": "4dc6aefe571c421d1de3461b146ff55d4830babe06a189620b5f2ad9dd3751e4",
+      "image_threshold": 44.40379333496094,
+      "pixel_threshold": 38.147071838378906,
+      "validation_metrics": {
+        "image": {
+          "auroc": 1.0,
+          "average_precision": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "iou": 1.0,
+          "accuracy": 1.0,
+          "fpr": 0.0,
+          "fnr": 0.0,
+          "tp": 16,
+          "tn": 5,
+          "fp": 0,
+          "fn": 0
+        },
+        "pixel": {
+          "auroc": 0.9836248407499842,
+          "average_precision": 0.6617341678794838,
+          "precision": 0.5731381605158701,
+          "recall": 0.8164333459452642,
+          "f1": 0.6734869042768091,
+          "iou": 0.5077122166740738,
+          "accuracy": 0.9642581921161322,
+          "fpr": 0.028751980376137288,
+          "fnr": 0.18356665405473577,
+          "tp": 38841,
+          "tn": 977194,
+          "fp": 28928,
+          "fn": 8733
+        },
+        "selection": {
+          "image": {
+            "threshold": 44.40379333496094,
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "candidates": 21,
+            "ties": 1,
+            "positives": 16,
+            "observations": 21
+          },
+          "pixel": {
+            "threshold": 38.147071838378906,
+            "f1": 0.6734869042768091,
+            "precision": 0.5731381605158701,
+            "recall": 0.8164333459452642,
+            "candidates": 1003222,
+            "ties": 1,
+            "positives": 47574,
+            "observations": 1053696
+          }
+        }
+      }
+    }
+  ]
+}
