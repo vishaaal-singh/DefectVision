@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-2026-12-22 - Phase 12 complete. Three Bottle coreset ablations verified with calibration, validation and CPU benchmarks. Four-ratio comparison saved; 29 regressions passed. Final selection and held-out evaluation pending.
+Final held-out evaluation complete for all seven frozen models. Selection committed before test access. GitHub preparation in progress; Gradio and formal report deferred.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -757,3 +757,19 @@ Same 209 fitting and 21 validation IDs; independent maximum-F1 thresholds.
 | 20% | 1 | 1 | 1 | 0.9838 | 0.6675 | 0.6779 | 0.5128 | 56.79 | 600.1 | 192.02 |
 
 Validation recommendation: review 1% as the Bottle efficiency candidate. All ratios have image AUROC/AP/F1 1.0. Pixel F1 differs by less than .0045 between 1% and 10%, while 1% uses ~10x less bank storage and 2.46x faster measured CPU forward. 5% provides a middle point. 20% marginally increases AP but does not consistently improve F1 versus 10%, with substantially greater latency/storage. Single seeded fits and 21 validation images limit conclusions. Final selection and final protocol remain open.
+
+## Finalization
+
+Finalization - held-out evaluation completed after validation-only freeze commit 4bebc6e. Frozen Bottle 1% PatchCore, Metal Nut and Screw 10% PatchCore selection and all seven model/configuration/calibration hashes and thresholds recorded before test image access. Evaluated six baselines plus selected Bottle 1% using scripts.final_evaluate with existing strict identity validators and explicit ManifestDataset allow_test=True. No fitting, threshold selection or recalibration. Counts 62/85/120 as frozen manifests. Raw scores/maps, decisions, masks, full metrics and every defect-type representative saved per model under artifacts/final-test. Independently reopened all seven outputs and verified calibration hash unchanged, exact test IDs and decision/mask equality. Original plot helper default Validation caption was changed via optional split_label; all final examples regenerated from saved arrays with Held-out test caption. Complete safe metrics and frozen selection in summaries/. README rewritten for final overview/architecture/setup/reproduction/results/limitations. Gradio and formal report deferred.
+
+| Model | Test n | Image AUROC | Image AP | Image F1 | Pixel AUROC | Pixel AP | Pixel F1 | Pixel IoU |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BTL-PC-BASE-001 | 62 | 1.0000 | 1.0000 | 0.9556 | 0.9838 | 0.7686 | 0.7194 | 0.5618 |
+| BTL-PD-BASE-001 | 62 | 1.0000 | 1.0000 | 0.9783 | 0.9782 | 0.6656 | 0.6807 | 0.5160 |
+| MNT-PC-BASE-001 | 85 | 0.9991 | 0.9998 | 0.9778 | 0.9867 | 0.8779 | 0.8272 | 0.7054 |
+| SCR-PC-BASE-001 | 120 | 0.9616 | 0.9832 | 0.9545 | 0.9860 | 0.2595 | 0.2958 | 0.1736 |
+| MNT-PD-BASE-001 | 85 | 0.9547 | 0.9897 | 0.9371 | 0.9503 | 0.5999 | 0.6776 | 0.5124 |
+| SCR-PD-BASE-001 | 120 | 0.8177 | 0.9305 | 0.8744 | 0.9756 | 0.1183 | 0.2111 | 0.1180 |
+| BTL-PC-ABL-001 | 62 | 1.0000 | 1.0000 | 0.9670 | 0.9835 | 0.7628 | 0.7165 | 0.5582 |
+
+Final checks: 29 offline regression tests passed and pip check clean. Repository audit covered all 61 tracked files and 10 staged final files, with no oversized artifacts, forbidden data/checkpoint/environment paths, credentials or private host/user patterns found. Strict model/manifest/calibration binding remains enforced. Git remote configuration is empty, so push awaits a repository URL and explicit approval. No publication performed. GitHub-ready lightweight results are in summaries/.

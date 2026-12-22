@@ -35,3 +35,5 @@ Progress on December 22: all six Bottle, Metal Nut and Screw PatchCore/PaDiM bas
 - 25 — Use verified results for resume.
 
 Phase 12 completed Bottle 1%, 5%, 10% (reused reference), 20% coreset comparison. Review 1% as efficiency candidate. Final selection and test protocol remain open.
+
+Final status: selection frozen from validation, seven held-out runs completed without tuning; repository ready for publication review. Gradio and formal report deferred.

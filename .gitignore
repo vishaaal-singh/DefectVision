@@ -26,3 +26,9 @@ __pycache__/
 /hpc/private/
 *.log
 slurm-*.out
+/hf/
+/wheels/
+/runtime311/
+/v100env/
+*.o[0-9]*
+*.e[0-9]*

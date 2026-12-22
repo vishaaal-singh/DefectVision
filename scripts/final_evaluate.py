@@ -112,7 +112,7 @@ def evaluate(freeze_path, output):
         np.savez_compressed(folder/"decisions.npz", decisions=decisions, masks=predicted)
         indices, images = zip(*examples.values())
         plot_examples(folder/"examples.png", images, maps[list(indices)], masks[list(indices)], cal.pixel_threshold,
-                      [data.rows[i]["sample_id"] for i in indices])
+                      [data.rows[i]["sample_id"] for i in indices], split_label="Held-out test")
         (folder/"metrics.json").write_text(json.dumps(metrics, indent=2, allow_nan=False))
         summary.append(metrics)
         print(experiment, "completed", len(data), flush=True)

@@ -47,7 +47,7 @@ def plot_metrics(folder, labels, scores, masks, maps, calibration):
     plt.close(fig)
 
 
-def plot_examples(path, images, maps, masks, threshold, sample_ids):
+def plot_examples(path, images, maps, masks, threshold, sample_ids, split_label="Validation"):
     predicted = classify(maps, threshold)
     fig, axes = plt.subplots(len(images), 5, figsize=(12, 2.5 * len(images) + .7),
                              squeeze=False, layout="constrained")
@@ -65,6 +65,6 @@ def plot_examples(path, images, maps, masks, threshold, sample_ids):
         ax.set(xticks=[], yticks=[])
         for spine in ax.spines.values():
             spine.set_visible(False)
-    fig.suptitle("Validation • per-image heatmap colors for display only • masks use raw thresholds")
+    fig.suptitle(f"{split_label} • per-image heatmap colors for display only • masks use raw thresholds")
     fig.savefig(path, dpi=130)
     plt.close(fig)
