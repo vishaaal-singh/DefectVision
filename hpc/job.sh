@@ -31,8 +31,13 @@ case "$STAGE" in
 esac
 output="artifacts/$PBS_JOBID"
 run="$output/bottle/$mode"
-"$py" -m scripts.train "$@" --device cuda --threads 2 --output "$output"
-if [[ "$STAGE" == baseline ]]; then
+algorithm="${DV_ALGORITHM:-patchcore}"
+case "$algorithm" in
+    patchcore|padim) ;;
+    *) echo "Unknown DefectVision algorithm" >&2; exit 2 ;;
+esac
+"$py" -m scripts.train --algorithm "$algorithm" "$@" --device cuda --threads 2 --output "$output"
+if [[ "$STAGE" == baseline && "$algorithm" == patchcore ]]; then
     "$py" -m scripts.predict "$run/model.pt" --device cuda \
         --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
 fi

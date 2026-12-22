@@ -16,6 +16,7 @@
   "batch_size": 8,
   "device": "cuda",
   "workers": 0,
+  "threads": 2,
   "output": "artifacts/padim",
   "smoke": {"experiment_id": "BTL-PD-SMOKE-001", "count": 8, "device": "cpu", "batch_size": 1, "threads": 4}
 }

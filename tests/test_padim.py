@@ -23,6 +23,8 @@ class PadimTests(unittest.TestCase):
         self.assertEqual(padim.config()["batch_size"], 8)
         cfg = padim.config(smoke=True)
         self.assertEqual((cfg["count"], cfg["n_features"], cfg["device"], cfg["batch_size"]), (8, 100, "cpu", 1))
+        self.assertEqual(padim.config(smoke=True, device="cuda", threads=2)["threads"], 2)
+        self.assertEqual(padim.config()["threads"], 2)
         for invalid in (dict(device="cpu"), dict(n_features=99), dict(category="screw")):
             with self.assertRaises(ValueError):
                 padim.config(**invalid)

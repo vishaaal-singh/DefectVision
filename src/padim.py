@@ -33,9 +33,9 @@ def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, **overrides):
             or cfg["weights"] != timm.get_pretrained_cfg("resnet18").hf_hub_id
             or cfg["workers"] != 0 or cfg["batch_size"] != (1 if smoke else 8)
             or cfg["device"] not in ("cpu", "cuda")
-            or (smoke and (cfg.get("count") != 8 or cfg.get("threads") != 4
+            or (smoke and (cfg.get("count") != 8 or cfg.get("threads") != (4 if cfg["device"] == "cpu" else 2)
                            or cfg["experiment_id"] != "BTL-PD-SMOKE-001"))
-            or (not smoke and ("count" in cfg or cfg["device"] != "cuda"
+            or (not smoke and ("count" in cfg or cfg["device"] != "cuda" or cfg.get("threads") != 2
                                or cfg["experiment_id"] != "BTL-PD-BASE-001"))):
         raise ValueError("Invalid PaDiM configuration")
     return cfg

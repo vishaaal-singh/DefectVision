@@ -12,9 +12,9 @@ from hpc.verify_inputs import REVISION, WEIGHTS, verify
 def main():
     verify()
     files = ["requirements-linux-cu118.lock", "requirements-linux-v100.lock",
-             "src/dataset.py", "src/patchcore.py",
+             "src/dataset.py", "src/patchcore.py", "src/padim.py", "src/model_io.py",
              "scripts/train.py", "scripts/predict.py",
-             "scripts/splits.py", "scripts/verify_dataset.py", "configs/patchcore.json",
+             "scripts/splits.py", "scripts/verify_dataset.py", "configs/patchcore.json", "configs/padim.json",
              "manifests/bottle.csv", "manifests/SHA256SUMS", "hpc/verify_gpu.py",
              "hpc/verify_inputs.py", "hpc/compare.py", "hpc/job.sh", "hpc/copy_cuda.py"]
     if subprocess.check_output(["git", "status", "--porcelain", "--", *files]):

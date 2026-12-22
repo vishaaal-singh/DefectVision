@@ -189,7 +189,9 @@ def train_padim(cfg, smoke):
     with artifact.open("rb") as stream:
         meta["model_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     validation, _ = partition(cfg, "validation")
-    rows = examples(validation) if smoke else validation.rows[:1]
+    rows = examples(validation) if smoke and cfg["device"] == "cpu" else validation.rows[:1]
+    if rows[0]["sample_id"] != "bottle/test/broken_large/004":
+        raise ValueError("Unexpected fixed validation probe")
     before = []
     for row in rows:
         with Image.open(validation.root / row["image_path"]) as image:
@@ -204,13 +206,21 @@ def train_padim(cfg, smoke):
     atol, rtol = 1e-5, 1e-6
     for row, (score, raw, _) in zip(rows, before):
         with Image.open(validation.root / row["image_path"]) as image:
-            other, other_raw, _ = infer(restored, image)
+            other, other_raw, latency = infer(restored, image)
         np.testing.assert_allclose(score, other, atol=atol, rtol=rtol)
         np.testing.assert_allclose(raw, other_raw, atol=atol, rtol=rtol)
         meta["reload"].append(dict(sample=row["sample_id"], score_delta=abs(score-other),
                                    max_map_delta=float(np.abs(raw-other_raw).max()),
                                    max_tolerance_fraction=float(np.max(np.abs(raw-other_raw) / (atol + rtol*np.abs(other_raw)))),
                                    atol=atol, rtol=rtol))
+        if cfg["device"] == "cuda":
+            gpu = out / "gpu"
+            gpu.mkdir(exist_ok=False)
+            np.save(gpu / "map_0.npy", other_raw)
+            (gpu / "predictions.json").write_text(json.dumps([
+                dict(sample_id=row["sample_id"], score=other, latency_ms=latency,
+                     shape=list(other_raw.shape), finite=True, map_file="map_0.npy")
+            ], indent=2))
     if os.name == "nt":
         import ctypes
         from scripts.benchmark_fit import peak_mib
