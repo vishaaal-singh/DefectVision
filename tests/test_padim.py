@@ -25,9 +25,16 @@ class PadimTests(unittest.TestCase):
         self.assertEqual((cfg["count"], cfg["n_features"], cfg["device"], cfg["batch_size"]), (8, 100, "cpu", 1))
         self.assertEqual(padim.config(smoke=True, device="cuda", threads=2)["threads"], 2)
         self.assertEqual(padim.config()["threads"], 2)
-        for invalid in (dict(device="cpu"), dict(n_features=99), dict(category="screw")):
+        for invalid in (dict(device="cpu"), dict(n_features=99), dict(category="unknown")):
             with self.assertRaises(ValueError):
                 padim.config(**invalid)
+        for category, count, experiment in (("metal_nut", 220, "MNT-PD-BASE-001"), ("screw", 320, "SCR-PD-BASE-001")):
+            full = padim.config(category=category)
+            self.assertEqual(full["experiment_id"], experiment)
+            data, _ = partition(full, "fit")
+            self.assertEqual(len(fitting_indices(data.rows, full)), count)
+            with self.assertRaises(ValueError):
+                padim.config(smoke=True, category=category)
 
     def test_inventory_and_isolation(self):
         cfg = padim.config(smoke=True)

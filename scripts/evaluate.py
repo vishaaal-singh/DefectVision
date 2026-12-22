@@ -51,15 +51,15 @@ def load_model_inputs(args):
     spec = SPECS[category]
     if getattr(args, "category", None) not in (None, category):
         raise ValueError("Artifact category does not match requested category")
-    expected_id = spec["experiment"] if algorithm == "patchcore" else "BTL-PD-BASE-001"
-    if args.experiment_id != expected_id or (algorithm == "padim" and category != "bottle"):
+    expected_id = spec["experiment"] if algorithm == "patchcore" else padim.baseline_experiment(category)
+    if args.experiment_id != expected_id:
         raise ValueError("Experiment ID/category mismatch")
     if meta.get("experiment_id", expected_id) != expected_id:
         raise ValueError("Artifact experiment ID mismatch")
     digest = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     cpu = cfg["device"] == "cpu"
     expected = (config(args.config or CONFIG, allow_full_cpu=cpu, category=category) if algorithm == "patchcore"
-                else padim.config(args.config or padim.CONFIG, allow_full_cpu=cpu))
+                else padim.config(args.config or padim.CONFIG, allow_full_cpu=cpu, category=category))
     if algorithm == "padim" and (args.experiment_id != cfg["experiment_id"]
                                 or meta["experiment_id"] != args.experiment_id
                                 or meta["model_sha256"] != args.model_sha256):
@@ -98,7 +98,7 @@ def load_model_inputs(args):
         if category != "bottle" and (meta.get("experiment_id") != expected_id
                 or meta.get("model_sha256") != args.model_sha256):
             raise ValueError("Missing category artifact identity")
-    if algorithm == "padim" and (meta["embeddings"] != [209, 100, 56, 56]
+    if algorithm == "padim" and (meta["embeddings"] != [spec["fit"], 100, 56, 56]
                 or meta["mean"] != [100, 3136] or meta["inv_covariance"] != [3136, 100, 100]
                 or meta["regularization"] != padim.REGULARIZATION or meta["dtype"] != "torch.float32"
                 or meta["weight_revision"] != cfg["weight_revision"] or meta["weight_sha256"] != cfg["weight_sha256"]):

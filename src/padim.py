@@ -13,6 +13,7 @@ from huggingface_hub import hf_hub_download
 from torch.utils.data import DataLoader, Subset
 
 from src.patchcore import fitting_indices, partition, sync
+from src.categories import SPECS
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs/padim.json"
 GRID = 56
@@ -21,22 +22,28 @@ PATCHES = GRID ** 2
 REGULARIZATION = {"covariance_diagonal": 0.01, "inversion_diagonal": 1e-5}
 
 
+def baseline_experiment(category):
+    return SPECS[category]["experiment"].replace("-PC-", "-PD-")
+
+
 def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, **overrides):
     cfg = json.loads(Path(path).read_text())
     small = cfg.pop("smoke")
     if smoke:
         cfg.update(small)
+    if overrides.get("category") in SPECS and not smoke:
+        cfg["experiment_id"] = baseline_experiment(overrides["category"])
     cfg.update({k: v for k, v in overrides.items() if v is not None})
-    if (allow_full_cpu or cfg["algorithm"] != "PaDiM" or cfg["category"] != "bottle"
+    if (allow_full_cpu or cfg["algorithm"] != "PaDiM" or cfg["category"] not in SPECS
             or cfg["backbone"] != "resnet18" or cfg["layers"] != ["layer1", "layer2", "layer3"]
             or cfg["n_features"] != CHANNELS or cfg["resolution"] != 224 or cfg["seed"] != 42
             or cfg["weights"] != timm.get_pretrained_cfg("resnet18").hf_hub_id
             or cfg["workers"] != 0 or cfg["batch_size"] != (1 if smoke else 8)
             or cfg["device"] not in ("cpu", "cuda")
-            or (smoke and (cfg.get("count") != 8 or cfg.get("threads") != (4 if cfg["device"] == "cpu" else 2)
+            or (smoke and (cfg["category"] != "bottle" or cfg.get("count") != 8 or cfg.get("threads") != (4 if cfg["device"] == "cpu" else 2)
                            or cfg["experiment_id"] != "BTL-PD-SMOKE-001"))
             or (not smoke and ("count" in cfg or cfg["device"] != "cuda" or cfg.get("threads") != 2
-                               or cfg["experiment_id"] != "BTL-PD-BASE-001"))):
+                               or cfg["experiment_id"] != baseline_experiment(cfg["category"])))):
         raise ValueError("Invalid PaDiM configuration")
     return cfg
 
@@ -94,8 +101,9 @@ def fit(cfg):
     torch.set_num_threads(cfg.get("threads", 4))
     data, digest = partition(cfg, "fit")
     indices = fitting_indices(data.rows, cfg)
-    if len(data) != 209 or len(set(r["sample_id"] for r in data.rows)) != 209:
-        raise ValueError("Unexpected Bottle fitting inventory")
+    expected_count = SPECS[cfg["category"]]["fit"]
+    if len(data) != expected_count or len(set(r["sample_id"] for r in data.rows)) != expected_count:
+        raise ValueError("Unexpected category fitting inventory")
     loader = DataLoader(Subset(data, indices), batch_size=cfg["batch_size"],
                         num_workers=cfg["workers"], collate_fn=data.collate_fn)
     start = perf_counter()

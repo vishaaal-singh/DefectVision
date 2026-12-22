@@ -174,6 +174,9 @@ def train_padim(cfg, smoke):
     if artifact.exists():
         raise FileExistsError("Choose a fresh --output directory")
     if cfg["device"] == "cuda":
+        if cfg["category"] != "bottle":
+            from hpc.verify_inputs import verify
+            verify(cfg["category"])
         torch.cuda.reset_peak_memory_stats()
     model, meta = padim.fit(cfg)
     meta.update(algorithm="PaDiM", experiment_id=cfg["experiment_id"], config=cfg,
@@ -191,9 +194,7 @@ def train_padim(cfg, smoke):
     with artifact.open("rb") as stream:
         meta["model_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     validation, _ = partition(cfg, "validation")
-    rows = examples(validation) if smoke and cfg["device"] == "cpu" else validation.rows[:1]
-    if rows[0]["sample_id"] != "bottle/test/broken_large/004":
-        raise ValueError("Unexpected fixed validation probe")
+    rows = examples(validation) if smoke and cfg["device"] == "cpu" else [probe_row(cfg["category"], validation.rows)]
     before = []
     for row in rows:
         with Image.open(validation.root / row["image_path"]) as image:
