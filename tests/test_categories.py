@@ -2,8 +2,10 @@
 import json
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import torch
 from PIL import Image
@@ -13,6 +15,7 @@ from scripts.predict import single
 from src.calibration import Calibration
 from src.categories import SPECS, frozen_rows, probe_row
 from src.patchcore import config, fitting_indices, partition
+from src.categories import digest
 
 
 class CategoryTests(unittest.TestCase):
@@ -75,3 +78,38 @@ class CategoryTests(unittest.TestCase):
                 Calibration.load(path, **known, category="screw")
             with self.assertRaisesRegex(ValueError, "configuration"):
                 Calibration.load(path, **known, config_sha256="c"*64)
+
+    def test_subset_input_hashes(self):
+        from hpc import verify_inputs
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            category = "metal_nut"
+            fit = {"image_path": "metal_nut/train/good/000.png"}
+            probe = {"image_path": "metal_nut/test/bent/006.png"}
+            files = {}
+            for row in (fit, probe):
+                path = Path("data/mvtec_ad") / row["image_path"]
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b"fixture")
+                files[row["image_path"]] = digest(path)
+            manifest = Path("manifests/metal_nut.csv")
+            manifest.parent.mkdir()
+            manifest.write_bytes(b"manifest")
+            subset = Path("data/raw/metal_nut-fit-probe.tar")
+            subset.parent.mkdir()
+            subset.write_bytes(b"subset")
+            index = subset.with_suffix(".json")
+            spec = dict(archive="a"*64, manifest=digest(manifest))
+            index.write_text(json.dumps(dict(category=category, original_sha256=spec["archive"],
+                                             manifest_sha256=spec["manifest"], subset_sha256=digest(subset), files=files)))
+            weights = Path(verify_inputs.REVISION) / "model.safetensors"
+            weights.parent.mkdir()
+            weights.write_bytes(b"weights")
+            with patch.object(verify_inputs, "SPECS", {category: spec}), \
+                 patch.object(verify_inputs, "frozen_rows", return_value=([fit], [probe])), \
+                 patch.object(verify_inputs, "probe_row", return_value=probe), \
+                 patch.object(verify_inputs, "hf_hub_download", return_value=weights), \
+                 patch.object(verify_inputs, "WEIGHT_HASH", digest(weights)):
+                verify_inputs.verify(category)
+                (Path("data/mvtec_ad") / fit["image_path"]).write_bytes(b"changed")
+                with self.assertRaisesRegex(ValueError, "Selected image hash mismatch"):
+                    verify_inputs.verify(category)

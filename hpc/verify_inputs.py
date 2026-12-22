@@ -40,10 +40,10 @@ def verify(category="bottle"):
         if actual != selected:
             raise ValueError("Unexpected category data staged")
         print(category, len(selected), "fit/probe image fingerprints verified")
-    for file, digest in expected.items():
+    for file, expected_digest in expected.items():
         with file.open("rb") as stream:
             actual = hashlib.file_digest(stream, "sha256").hexdigest()
-        if actual != digest:
+        if actual != expected_digest:
             raise ValueError(f"SHA-256 mismatch for {file.name}")
         print(file.name, actual)
 
