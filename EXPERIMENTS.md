@@ -302,3 +302,112 @@ Independent category/model thresholds. PatchCore uses WideResNet-50-2 and PaDiM 
 | screw | PaDiM | 0.7667 | 0.9062 | 0.974 | 0.1072 | 0.2104 | 0.1176 | 11.31 | 60.59 |
 
 PatchCore has higher pooled pixel AP/F1 across all three validation categories; PaDiM has much lower repeated CPU latency and fitting time. PaDiM Screw image AUROC and pixel AP/F1 are weaker on this validation set. Complete detector configurations differ in backbone and feature grid. No final selection, tuning, held-out generalization claim or ablation. Full CSV/JSON and grouped plot in artifacts/evaluation/six-model-comparison/.
+
+## BTL-PC-ABL-001 - Completed
+
+Ratio 0.01, all 209 normal Bottle and 21 frozen validation images. Source d57b018d6dcbcb90ae32d1e2a809907c80ea7f2e, config 9ca63abdf1e014edfcabbad1b10bc9c3ef09b64bc3cc862f0b0fcc5f6a203fbc, manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb, weights 30f73aceaaa1911830a9795b83ab1908dba18719 / 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000. All other scientific settings identical to Bottle baseline.
+PBS 1201896, wait 1 s, wall 80 s, CPU 59 s, host memory 1497184 KB, exit 0. V100 32 GB driver 550.90.07, CUDA 11.8, Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}. Request 1 GPU, 2 CPUs, 12 GB, debug 30 min. Embeddings [163856, 1536], projection [163856, 296], bank [1638, 1536], 10063872 bytes. Timings setup/collection/projection/sampling/total seconds 2.516994/16.036998/0.144302/2.405006/21.103300. GPU allocated/reserved 1705401856/1872756736 bytes. Artifact 109765914 bytes SHA 180db0e985becfedb8c1d3b360c4ae8b51b558d47cf61cfa9a11769de39c55aa.
+All five source/local hashes and strict exact state reload passed. Portability fixed broken_large/004 score delta 0.0, map max 0.0001544952392578125, mean 2.3775777663104236e-05; unchanged atol .001 + rtol .0001 passed. Independent maximum-F1 thresholds image 44.40379333496094, pixel 38.147071838378906; equality positive, lowest tied cutoff. Calibration reload reproduced every decision/mask.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 1 | 0.9836248 |
+| average_precision | 1 | 0.6617342 |
+| precision | 1 | 0.5731382 |
+| recall | 1 | 0.8164333 |
+| f1 | 1 | 0.6734869 |
+| iou | 1 | 0.5077122 |
+| accuracy | 1 | 0.9642582 |
+| fpr | 0 | 0.02875198 |
+| fnr | 0 | 0.1835667 |
+| tp | 16 | 38841 |
+| tn | 5 | 977194 |
+| fp | 0 | 28928 |
+| fn | 0 | 8733 |
+
+CPU four threads, batch 1, 5 warmups and 42 measurements, sequential benchmarks.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 22.176 | 22.122 | 1.765 | 24.192 |
+| forward_ms | 140.716 | 141.325 | 11.110 | 156.961 |
+| end_to_end_ms | 162.917 | 163.582 | 11.716 | 181.236 |
+
+Model/logs artifacts/phase12-retrieved/BTL-PC-ABL-001/, validation artifacts/evaluation/BTL-PC-ABL-001/ and latency artifacts/evaluation/BTL-PC-ABL-001-latency/.
+
+## BTL-PC-ABL-005 - Completed
+
+Ratio 0.05, all 209 normal Bottle and 21 frozen validation images. Source d57b018d6dcbcb90ae32d1e2a809907c80ea7f2e, config c8b3b95b96fa3f0c3e68ad0066756ff51468fa3f9e4fa3e084e3f17b365ab9c9, manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb, weights 30f73aceaaa1911830a9795b83ab1908dba18719 / 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000. All other scientific settings identical to Bottle baseline.
+PBS 1201900, wait 1 s, wall 84 s, CPU 67 s, host memory 1088880 KB, exit 0. V100 32 GB driver 550.90.07, CUDA 11.8, Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}. Request 1 GPU, 2 CPUs, 12 GB, debug 30 min. Embeddings [163856, 1536], projection [163856, 296], bank [8192, 1536], 50331648 bytes. Timings setup/collection/projection/sampling/total seconds 2.506541/8.801425/0.143995/11.399933/22.851894. GPU allocated/reserved 1705401856/1872756736 bytes. Artifact 150033690 bytes SHA 020eaf34a6b11cf2a57ae6fcb6d23e0996c900e3ffaa07b971c5c6fd208b2696.
+All five source/local hashes and strict exact state reload passed. Portability fixed broken_large/004 score delta 0.00012969970703125, map max 0.0012590885162353516, mean 0.000125511345686391; unchanged atol .001 + rtol .0001 passed. Independent maximum-F1 thresholds image 43.88276672363281, pixel 36.674522399902344; equality positive, lowest tied cutoff. Calibration reload reproduced every decision/mask.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 1 | 0.9838337 |
+| average_precision | 1 | 0.6658853 |
+| precision | 1 | 0.5728055 |
+| recall | 1 | 0.8269643 |
+| f1 | 1 | 0.6768109 |
+| iou | 1 | 0.5114997 |
+| accuracy | 1 | 0.9643417 |
+| fpr | 0 | 0.02916247 |
+| fnr | 0 | 0.1730357 |
+| tp | 16 | 39342 |
+| tn | 5 | 976781 |
+| fp | 0 | 29341 |
+| fn | 0 | 8232 |
+
+CPU four threads, batch 1, 5 warmups and 42 measurements, sequential benchmarks.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 22.982 | 23.129 | 2.064 | 26.580 |
+| forward_ms | 230.164 | 230.908 | 17.378 | 262.083 |
+| end_to_end_ms | 253.173 | 253.327 | 18.501 | 288.052 |
+
+Model/logs artifacts/phase12-retrieved/BTL-PC-ABL-005/, validation artifacts/evaluation/BTL-PC-ABL-005/ and latency artifacts/evaluation/BTL-PC-ABL-005-latency/.
+
+## BTL-PC-ABL-020 - Completed
+
+Ratio 0.2, all 209 normal Bottle and 21 frozen validation images. Source d57b018d6dcbcb90ae32d1e2a809907c80ea7f2e, config 2f87813b5a83efd38c092ea834edf8c5fa22c82133c39d2d14e52390fbf8d6fc, manifest 0deb0fdd2c889701f70b9be12c8dcdf8914c6fdab8dc81869eec2143af538deb, weights 30f73aceaaa1911830a9795b83ab1908dba18719 / 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000. All other scientific settings identical to Bottle baseline.
+PBS 1201901, wait 1 s, wall 117 s, CPU 103 s, host memory 1090652 KB, exit 0. V100 32 GB driver 550.90.07, CUDA 11.8, Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}. Request 1 GPU, 2 CPUs, 12 GB, debug 30 min. Embeddings [163856, 1536], projection [163856, 296], bank [32771, 1536], 201345024 bytes. Timings setup/collection/projection/sampling/total seconds 2.504365/8.789042/0.149333/45.346583/56.789324. GPU allocated/reserved 1705401856/2076180480 bytes. Artifact 301047066 bytes SHA f96303193b0cb6d424c71980ef8f7554b13def93cfa4213234d3bf4574a0fefd.
+All five source/local hashes and strict exact state reload passed. Portability fixed broken_large/004 score delta 0.00012969970703125, map max 0.0012657642364501953, mean 0.00014681697939522564; unchanged atol .001 + rtol .0001 passed. Independent maximum-F1 thresholds image 43.374061584472656, pixel 36.27362823486328; equality positive, lowest tied cutoff. Calibration reload reproduced every decision/mask.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 1 | 0.9838371 |
+| average_precision | 1 | 0.6674636 |
+| precision | 1 | 0.5783131 |
+| recall | 1 | 0.8190398 |
+| f1 | 1 | 0.677941 |
+| iou | 1 | 0.5127918 |
+| accuracy | 1 | 0.9648656 |
+| fpr | 0 | 0.02823912 |
+| fnr | 0 | 0.1809602 |
+| tp | 16 | 38965 |
+| tn | 5 | 977710 |
+| fp | 0 | 28412 |
+| fn | 0 | 8609 |
+
+CPU four threads, batch 1, 5 warmups and 42 measurements, sequential benchmarks.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 26.025 | 26.180 | 2.139 | 28.791 |
+| forward_ms | 600.119 | 598.886 | 27.766 | 637.382 |
+| end_to_end_ms | 626.171 | 626.183 | 28.752 | 665.386 |
+
+Model/logs artifacts/phase12-retrieved/BTL-PC-ABL-020/, validation artifacts/evaluation/BTL-PC-ABL-020/ and latency artifacts/evaluation/BTL-PC-ABL-020-latency/.
+
+# Bottle coreset ablation
+
+Same 209 fitting and 21 validation IDs; independent maximum-F1 thresholds.
+
+| Coreset | Image AUROC | Image AP | Image F1 | Pixel AUROC | Pixel AP | Pixel F1 | Pixel IoU | Fit s | CPU forward ms | Bank MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1% | 1 | 1 | 1 | 0.9836 | 0.6617 | 0.6735 | 0.5077 | 21.1 | 140.7 | 9.60 |
+| 5% | 1 | 1 | 1 | 0.9838 | 0.6659 | 0.6768 | 0.5115 | 22.85 | 230.2 | 48.00 |
+| 10% | 1 | 1 | 1 | 0.9839 | 0.6672 | 0.6779 | 0.5128 | 38.97 | 346.5 | 96.01 |
+| 20% | 1 | 1 | 1 | 0.9838 | 0.6675 | 0.6779 | 0.5128 | 56.79 | 600.1 | 192.02 |
+
+Validation recommendation: review 1% as the Bottle efficiency candidate. All ratios have image AUROC/AP/F1 1.0. Pixel F1 differs by less than .0045 between 1% and 10%, while 1% uses ~10x less bank storage and 2.46x faster measured CPU forward. 5% provides a middle point. 20% marginally increases AP but does not consistently improve F1 versus 10%, with substantially greater latency/storage. Single seeded fits and 21 validation images limit conclusions. Final selection and final protocol remain open.

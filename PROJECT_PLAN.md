@@ -33,3 +33,5 @@ Progress on December 22: all six Bottle, Metal Nut and Screw PatchCore/PaDiM bas
 - 23 — Evaluate validation ablations, freeze choices, test once, benchmark and analyze errors.
 - 24 — Integrate app, test, finalize plots, report and README, prepare release privately.
 - 25 — Use verified results for resume.
+
+Phase 12 completed Bottle 1%, 5%, 10% (reused reference), 20% coreset comparison. Review 1% as efficiency candidate. Final selection and test protocol remain open.

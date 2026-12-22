@@ -223,3 +223,11 @@ qstat -xf "$JOB_ID"
 Use probe for driver discovery and verify for package and CUDA execution checks. Both exit before fitting. Use smoke only after approval and environment setup. Require a successful smoke job and separate approval before baseline. Check Exit_status, timestamps and resources_used. Preserve the PBS output log alongside artifacts/<job-id>/bottle/<mode> and hash it before retrieval. Transfer the run directory and logs with scp. Check SHA256SUMS and log hashes locally before loading the trusted artifact.
 
 For the portability check run scripts.predict with the retrieved model.pt, --image data/mvtec_ad/bottle/test/broken_large/004.png and --output pointing to a new CPU result directory. Run python -m hpc.compare with the GPU and CPU result directories in that order. Compare the same artifact only. The check uses an absolute tolerance of 0.001 near zero plus a relative allowance of 0.0001 for float32 backend variation. Investigate failures before changing tolerances.
+
+## Bottle coreset ablation
+
+Phase 12 completed three additional ratios. Report and metrics/latency/memory/examples plots in artifacts/evaluation/bottle-coreset-comparison/.
+
+Validation recommendation: review 1% as the Bottle efficiency candidate. All ratios have image AUROC/AP/F1 1.0. Pixel F1 differs by less than .0045 between 1% and 10%, while 1% uses ~10x less bank storage and 2.46x faster measured CPU forward. 5% provides a middle point. 20% marginally increases AP but does not consistently improve F1 versus 10%, with substantially greater latency/storage. Single seeded fits and 21 validation images limit conclusions. Final selection and final protocol remain open.
+
+Reproduce report with python -m scripts.compare_coresets --output followed by a fresh output folder. Fit uses --experiment-id BTL-PC-ABL-001, BTL-PC-ABL-005 or BTL-PC-ABL-020; evaluation and benchmarks require matching IDs and verified model SHA. GPU submissions require authorization.
