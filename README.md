@@ -2,7 +2,7 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — Full Bottle PatchCore fitting on V100 and CPU portability passed. The 21 frozen validation images yielded image AUROC/AP 1.000 and pixel AUROC 0.9839/AP 0.6672. The validation-derived calibration candidate is saved. Final comparisons and held-out evaluation are pending.
+**Status** — Full Bottle PatchCore and PaDiM fitting on V100, CPU portability and validation comparison passed. Both achieve image AUROC/AP/F1 1.000 on the 21 frozen validation images. Pixel AUROC/AP/F1 are 0.9839/0.6672/0.6779 for PatchCore and 0.9800/0.5837/0.6401 for PaDiM. Calibration candidates are saved. Final selection, planned ablations and held-out evaluation are pending.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
 
@@ -18,7 +18,23 @@ $env:HF_HUB_OFFLINE = '1'
 .\.venv\Scripts\python.exe -m scripts.predict --algorithm padim artifacts/padim/bottle/smoke/model.pt --validation --plot
 ```
 
-For a future authorized full PaDiM artifact, use the same evaluation and latency commands below with `--algorithm padim --experiment-id BTL-PD-BASE-001`, the verified PaDiM model path and digest, and fresh output directories. Smoke artifacts are rejected by full validation. PaDiM's raw image score is the maximum of its smoothed Mahalanobis map.
+The full PaDiM artifact from PBS job 1201170 is at artifacts/phase10b-retrieved/full/model.pt. GPU fitting took 15.751 s on V100. Use the verified model digest below and fresh output directories on repeats. Smoke artifacts are rejected by full validation. PaDiM's raw image score is the maximum of its smoothed Mahalanobis map.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$pd = 'artifacts/phase10b-retrieved/full/model.pt'
+$digest = '0b71c589f852018a993cf6177a3892aaed3dbf20820cd33e2adab66c4cd3808f'
+.\.venv\Scripts\python.exe -m scripts.evaluate $pd --algorithm padim --model-sha256 $digest --experiment-id BTL-PD-BASE-001 --output artifacts/evaluation/BTL-PD-BASE-001
+.\.venv\Scripts\python.exe -m scripts.benchmark_inference $pd --algorithm padim --model-sha256 $digest --experiment-id BTL-PD-BASE-001 --output artifacts/evaluation/BTL-PD-BASE-001-latency
+```
+
+Compare the two verified runs without performing inference.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.compare_bottle --patchcore-model artifacts/phase7h-retrieved/full/model.pt --patchcore-eval artifacts/evaluation/BTL-PC-BASE-001 --patchcore-latency artifacts/evaluation/BTL-PC-BASE-001-latency-repeat/latency.json --padim-model artifacts/phase10b-retrieved/full/model.pt --padim-eval artifacts/evaluation/BTL-PD-BASE-001 --padim-latency artifacts/evaluation/BTL-PD-BASE-001-latency/latency.json --output artifacts/evaluation/bottle-comparison
+```
+
+The comparison verifies fingerprints, validation IDs, truth masks and saved calibration decisions. PatchCore has higher validation pixel AP and F1; PaDiM has higher pixel recall and lower mean CPU forward latency (58.94 ms versus 346.53 ms). The full configurations differ in backbone and feature grid, so these results compare complete detectors. See artifacts/evaluation/bottle-comparison/ for tables and matching qualitative plots.
 
 ## Validation evaluation
 

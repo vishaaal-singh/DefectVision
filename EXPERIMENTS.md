@@ -1,6 +1,6 @@
 # Experiment registry
 
-Local CPU diagnostics, GPU smoke, full Bottle PatchCore fitting, CPU artifact portability and validation evaluation completed. Held-out evaluation pending.
+Full Bottle PatchCore and PaDiM fitting, CPU artifact portability, validation evaluation and repeated CPU latency benchmarks completed. Held-out evaluation pending.
 
 ## BTL-PD-SMOKE-001 · 2026-12-22 · Passed
 
@@ -10,9 +10,61 @@ Setup 0.294 s, embedding collection 0.371 s, Gaussian fit 0.930 s, total 1.595 s
 
 Strict reload verified every state tensor exactly. Five matching validation raw maps and scores reproduced within atol 1e-5 and rtol 1e-6 (largest score delta 0.000015259, largest map delta 0.000030518). Raw scores for broken_large/004, broken_small/003, contamination/002, good/000 and good/001 were 240.092331, 197.577194, 163.180511, 80.896584, 82.232628 respectively. Maps and visualizations under artifacts/padim/bottle/smoke/validation/. Computational diagnostic only; no performance metrics or calibration. All 23 offline regression tests passed.
 
-## BTL-PD-BASE-001 · Pending
+## BTL-PD-GPU-SMOKE-001 · 2026-12-22 · Passed
 
-Proposed PaDiM on all 209 normal Bottle fitting images, frozen manifest and preprocessing, ResNet-18 layers 1–3, 100 channels, seed 42, float32, batch 8, CUDA with v100env. Expected [209,100,56,56] embedding and same Gaussian geometry. Proposed one V100 32 GB, two CPUs, 12 GB host memory and 30 minutes in debug. Full Gaussian statistics and output storage estimates in Phase 10A log. GPU submission requires a later authorized phase.
+PBS job 1201146, V100 32 GB, driver 550.90.07, v100env (Python 3.11.18, torch 2.6.0+cu118, Anomalib 2.1.0, timm 1.0.32), source 8bf8afce227241684b98cdf51b3e5eaae56348ee. One GPU, two CPUs, 8 GB host RAM, 15-minute walltime. Queue wait 1 s, walltime 100 s, exit 0. Exact eight normal IDs and selected indices matched CPU smoke. Finite [8,100,56,56] embedding, mean [100,3136], inverse covariance [3136,100,100]. Setup 4.099 s, collection 15.486 s, Gaussian fit 4.388 s, total 23.973 s. Peak allocated CUDA 666,669,056 bytes and reserved 681,574,400 bytes; PBS host RAM 1,061,300 KB. Artifact 137,881,912 bytes, SHA-256 5d79283cdcf3f7f0d88e9f0e3262626b146717f04a297be2d64d54d7d57264b0.
+
+Strict GPU reload passed. CPU comparison of the same hash-verified GPU artifact on frozen broken_large/004: GPU score 240.0922088623047, CPU 240.0921630859375, absolute delta 0.0000457764; max map delta 0.0001678467, mean 0.0000276903. Existing atol 0.001, rtol 0.0001 passed. Diagnostic only. Artifacts under artifacts/phase10b-retrieved/.
+
+## BTL-PD-BASE-001 · 2026-12-22 · Passed
+
+PaDiM on all 209 normal Bottle fitting images in frozen manifest order, identical preprocessing, ResNet-18 layers 1–3, 100 channels, seed 42, float32, batch 8, workers 0, two threads, CUDA with v100env. PBS job 1201170 requested one V100 32 GB, two CPUs, 12 GB host memory, 30-minute debug walltime. Queue wait 0 s, actual walltime 76 s, exit 0. Actual V100-PCIE-32GB, driver 550.90.07, glibc 2.17, Python 3.11.18, torch 2.6.0+cu118, torchvision 0.21.0+cu118, Anomalib 2.1.0, timm 1.0.32, CUDA 11.8. Source 8bf8afce227241684b98cdf51b3e5eaae56348ee, config SHA-256 5ac6450a5b1a0a3807f06a6c534339f45ee898b7193301c36fbec670cb082b82.
+
+Actual embedding [209,100,56,56], mean [100,3136], inverse covariance [3136,100,100], finite float32 and exact local smoke selected indices. Setup 0.721 s, collection 14.333 s, Gaussian fit 0.697 s, total 15.751 s. Peak allocated CUDA 919,881,728 bytes (877.268 MiB), reserved 1,096,810,496 bytes (1046 MiB); PBS host memory 1,044,264 KB. Artifact 137,881,912 bytes, SHA-256 0b71c589f852018a993cf6177a3892aaed3dbf20820cd33e2adab66c4cd3808f. Strict reload passed; CPU portability on fixed broken_large/004 passed unchanged atol 0.001, rtol 0.0001, score delta 0.000015259, map max delta 0.000120878, mean 0.000013225.
+
+Validation (5 normal, 5 broken_large, 6 broken_small, 5 contamination; 1,053,696 pixels, 47,574 positive). Separate maximum-F1 thresholds with equality positive and lowest tied cutoff, image 42.55886459350586 and pixel 29.431642532348633. Calibration candidate reload reproduced all decisions and masks.
+
+| Validation metric | Image | Pixel |
+|---|---:|---:|
+| AUROC | 1.0000 | 0.980042 |
+| AP | 1.0000 | 0.583682 |
+| Precision | 1.0000 | 0.503249 |
+| Recall | 1.0000 | 0.879199 |
+| F1 | 1.0000 | 0.640105 |
+| Accuracy | 1.0000 | 0.955363 |
+| FPR | 0.0000 | 0.041036 |
+| FNR | 0.0000 | 0.120801 |
+| IoU | 1.0000 | 0.470701 |
+| TP / TN / FP / FN | 16 / 5 / 0 / 0 | 41827 / 964835 / 41287 / 5747 |
+
+Windows CPU, four threads, batch 1, five warmup passes, 42 measured predictions (two validation cycles), no concurrent independent evaluation.
+
+| Latency (ms) | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| Preprocess | 22.342 | 22.447 | 1.413 | 24.205 |
+| Forward | 58.937 | 60.012 | 5.651 | 65.399 |
+| End-to-end | 81.305 | 83.498 | 6.492 | 88.951 |
+
+Full model and logs under artifacts/phase10b-retrieved/full/ and parent. Evaluation outputs under artifacts/evaluation/BTL-PD-BASE-001/ and latency in artifacts/evaluation/BTL-PD-BASE-001-latency/.
+
+## Bottle validation comparison · 2026-12-22
+
+| Measurement | PatchCore | PaDiM |
+|---|---:|---:|
+| Image AUROC / AP / F1 | 1.000 / 1.000 / 1.000 | 1.000 / 1.000 / 1.000 |
+| Pixel AUROC | 0.983893 | 0.980042 |
+| Pixel AP | 0.667232 | 0.583682 |
+| Pixel F1 | 0.677941 | 0.640105 |
+| Pixel recall | 0.822424 | 0.879199 |
+| Pixel IoU | 0.512792 | 0.470701 |
+| Fitting (s) | 38.971 | 15.751 |
+| CPU mean forward (ms) | 346.526 | 58.937 |
+| CPU mean end-to-end (ms) | 369.661 | 81.305 |
+| Artifact (MiB) | 191.089 | 131.494 |
+| Peak GPU allocated (MiB) | 1626.4 | 877.268 |
+| Peak GPU reserved (MiB) | 1786 | 1046 |
+
+Complete configurations differ: PatchCore uses WideResNet-50-2 and 28 × 28 grid; PaDiM uses ResNet-18 and 56 × 56 grid. Both used the identical 209/21 fit/validation inventory and independently selected raw validation thresholds. PaDiM had more false-positive pixels (41,287 vs 28,726), fewer missed pixels (5,747 vs 8,448) and lower CPU latency. All five normal masks empty for both. Qualitative examples show PaDiM broader predicted masks and stray region response on contamination, with better coverage of some contamination defects. PatchCore had more precise masks overall. Comparison plots and full metric table under artifacts/evaluation/bottle-comparison/. Validation only; no comparison of absolute raw scores across models, repeated GPU latency, held-out metrics or final selection.
 
 ## BTL-PC-CPU-FEAS-001 · 2026-12-21 · Completed
 
