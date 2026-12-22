@@ -15,14 +15,26 @@ from src.dataset import ManifestDataset, REFERENCE, SIZE, preprocess
 from src.categories import SPECS
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs/patchcore.json"
+ABLATION_RATIOS = {"BTL-PC-ABL-001": .01, "BTL-PC-ABL-005": .05, "BTL-PC-ABL-020": .20}
 
 
-def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, **overrides):
+def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, experiment_id=None, **overrides):
     cfg = json.loads(Path(path).read_text())
     small = cfg.pop("smoke")
     if smoke:
         cfg.update(small)
     cfg.update({k: v for k, v in overrides.items() if v is not None})
+    if experiment_id is not None:
+        if (experiment_id not in ABLATION_RATIOS or smoke or allow_full_cpu
+                or cfg["category"] != "bottle" or cfg["device"] != "cuda"
+                or (cfg["batch_size"], cfg["neighbors"], cfg["seed"], cfg["workers"]) != (8, 9, 42, 0)
+                or cfg.get("threads", 2) != 2):
+            raise ValueError("Invalid frozen Bottle coreset ablation")
+        cfg.update(ratio=ABLATION_RATIOS[experiment_id], experiment_id=experiment_id, threads=2)
+        if overrides.get("output") is None:
+            cfg["output"] = f"artifacts/{experiment_id}"
+    elif not smoke and (cfg["ratio"] != .10 or "experiment_id" in cfg):
+        raise ValueError("Use an explicit experiment ID for coreset ablations")
     if (cfg["category"] not in REFERENCE or cfg["resolution"] != SIZE[0]
             or cfg["layers"] != ["layer2", "layer3"] or cfg["backbone"] != "wide_resnet50_2"
             or cfg["device"] not in ("cuda", "cpu") or not 0 < cfg["ratio"] <= 1

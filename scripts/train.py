@@ -87,6 +87,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--algorithm", choices=["patchcore", "padim"], default="patchcore")
     parser.add_argument("--config")
+    parser.add_argument("--experiment-id")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--allow-full-cpu", action="store_true")
     for name in ("category", "device", "root", "manifests", "output"):
@@ -96,13 +97,16 @@ def main():
     smoke = args.pop("smoke")
     algorithm = args.pop("algorithm")
     path = args.pop("config")
+    experiment_id = args.pop("experiment_id")
     if algorithm == "padim":
+        if experiment_id is not None:
+            parser.error("PaDiM experiment identity is derived from category")
         train_padim(padim.config(path or padim.CONFIG, smoke, **args), smoke)
         return
     cpu = args["allow_full_cpu"]
     if cpu and (os.environ.get("DV_CPU_PARENT") != str(os.getppid()) or os.environ.get("HF_HUB_OFFLINE") != "1"):
         parser.error("Use python -m scripts.cpu_baseline --allow-full-cpu")
-    cfg = config(path or CONFIG, smoke, **args)
+    cfg = config(path or CONFIG, smoke, experiment_id=experiment_id, **args)
     out = Path(cfg["output"]) / cfg["category"] / ("smoke" if smoke else "full")
     out.mkdir(parents=True, exist_ok=True)
     artifact = out / "model.pt"
@@ -133,7 +137,7 @@ def main():
                 versions={p: version(p) for p in ("torch", "torchvision", "timm", "anomalib", "numpy", "pillow")},
                 format="torch state_dict with config and memory_bank", smoke=smoke)
     if not smoke:
-        meta["experiment_id"] = SPECS[cfg["category"]]["experiment"]
+        meta["experiment_id"] = cfg.get("experiment_id", SPECS[cfg["category"]]["experiment"])
     torch.save(dict(config=cfg, bank=meta["bank"], state=model.state_dict()), artifact)
     meta["artifact_bytes"] = artifact.stat().st_size
     if smoke or cpu or cfg["device"] == "cuda":

@@ -41,6 +41,9 @@ case "$algorithm" in
     patchcore|padim) ;;
     *) echo "Unknown DefectVision algorithm" >&2; exit 2 ;;
 esac
+if [[ -n "${DV_EXPERIMENT:-}" ]]; then
+    set -- "$@" --experiment-id "$DV_EXPERIMENT"
+fi
 "$py" -m scripts.train --algorithm "$algorithm" --category "$category" "$@" --device cuda --threads 2 --output "$output"
 "$py" -m pip freeze > "$run/linux.lock"
 cd "$run"

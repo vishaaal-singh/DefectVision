@@ -8,12 +8,28 @@ import torch
 from PIL import Image
 
 from scripts.predict import examples, single
-from src.patchcore import check_bank, config, fitting_indices, infer, partition, reload_model
+from src.patchcore import ABLATION_RATIOS, check_bank, config, fitting_indices, infer, partition, reload_model
 
 RUN = Path("artifacts/patchcore/bottle/smoke")
 
 
 class PipelineTests(unittest.TestCase):
+    def test_frozen_ablations(self):
+        baseline = config(threads=2)
+        for experiment, count in (("BTL-PC-ABL-001", 1638), ("BTL-PC-ABL-005", 8192), ("BTL-PC-ABL-020", 32771)):
+            cfg = config(experiment_id=experiment)
+            self.assertEqual(cfg["ratio"], ABLATION_RATIOS[experiment])
+            self.assertEqual(int(209*784*cfg["ratio"]), count)
+            self.assertEqual(cfg["experiment_id"], experiment)
+            self.assertEqual(cfg["output"], f"artifacts/{experiment}")
+            self.assertEqual({k: v for k, v in cfg.items() if k not in ("ratio", "experiment_id", "output")},
+                             {k: v for k, v in baseline.items() if k not in ("ratio", "output")})
+        for invalid in (dict(category="screw"), dict(device="cpu"), dict(smoke=True), dict(batch_size=1)):
+            with self.assertRaises(ValueError):
+                config(experiment_id="BTL-PC-ABL-001", **invalid)
+        with self.assertRaises(ValueError):
+            config(ratio=.05)
+
     def test_configuration(self):
         cpu = config(allow_full_cpu=True)
         self.assertEqual((cpu["device"], cpu["batch_size"], cpu["threads"], cpu["workers"]),

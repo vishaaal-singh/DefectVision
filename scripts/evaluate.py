@@ -16,7 +16,7 @@ from src.dataset import MEAN, STD, OUT, ROOT, SIZE, REFERENCE
 from src.evaluation import (classify, image_metrics, pixel_metrics, select_image_threshold,
                             select_pixel_threshold, validation_only)
 from src.evaluation_plots import plot_examples, plot_metrics
-from src.patchcore import CONFIG, config, partition
+from src.patchcore import CONFIG, ABLATION_RATIOS, config, partition
 from src import padim
 from src.model_io import reload_model
 from src.categories import SPECS, frozen_rows
@@ -51,14 +51,17 @@ def load_model_inputs(args):
     spec = SPECS[category]
     if getattr(args, "category", None) not in (None, category):
         raise ValueError("Artifact category does not match requested category")
-    expected_id = spec["experiment"] if algorithm == "patchcore" else padim.baseline_experiment(category)
+    ablation = cfg.get("experiment_id") if algorithm == "patchcore" else None
+    if ablation is not None and (category != "bottle" or ablation not in ABLATION_RATIOS):
+        raise ValueError("Unexpected PatchCore ablation identity")
+    expected_id = (ablation or spec["experiment"]) if algorithm == "patchcore" else padim.baseline_experiment(category)
     if args.experiment_id != expected_id:
         raise ValueError("Experiment ID/category mismatch")
     if meta.get("experiment_id", expected_id) != expected_id:
         raise ValueError("Artifact experiment ID mismatch")
     digest = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     cpu = cfg["device"] == "cpu"
-    expected = (config(args.config or CONFIG, allow_full_cpu=cpu, category=category) if algorithm == "patchcore"
+    expected = (config(args.config or CONFIG, allow_full_cpu=cpu, category=category, experiment_id=ablation) if algorithm == "patchcore"
                 else padim.config(args.config or padim.CONFIG, allow_full_cpu=cpu, category=category))
     if algorithm == "padim" and (args.experiment_id != cfg["experiment_id"]
                                 or meta["experiment_id"] != args.experiment_id
@@ -88,14 +91,14 @@ def load_model_inputs(args):
     if Counter(r["defect_type"] for r in data.rows) != spec["validation"]:
         raise ValueError("Unexpected category validation composition")
     patches = spec["fit"] * 784
-    bank_rows = int(patches * .10)
+    bank_rows = int(patches * expected["ratio"]) if algorithm == "patchcore" else None
     if algorithm == "patchcore":
         if (meta["embeddings"] != [patches, 1536] or meta["bank"] != [bank_rows, 1536]
                 or meta["dtype"] != "torch.float32" or meta["bank_bytes"] != bank_rows*1536*4
                 or meta["weight_revision"] != REVISION
-                or meta.get("weight_sha256", WEIGHT_HASH if category == "bottle" else None) != WEIGHT_HASH):
+                or meta.get("weight_sha256", WEIGHT_HASH if category == "bottle" and ablation is None else None) != WEIGHT_HASH):
             raise ValueError("Unexpected full PatchCore geometry or weight identity")
-        if category != "bottle" and (meta.get("experiment_id") != expected_id
+        if (category != "bottle" or ablation is not None) and (meta.get("experiment_id") != expected_id
                 or meta.get("model_sha256") != args.model_sha256):
             raise ValueError("Missing category artifact identity")
     if algorithm == "padim" and (meta["embeddings"] != [spec["fit"], 100, 56, 56]
