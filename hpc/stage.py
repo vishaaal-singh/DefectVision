@@ -12,7 +12,7 @@ from hpc.verify_inputs import REVISION, WEIGHTS, verify
 def main():
     verify()
     files = ["requirements-linux-cu118.lock", "requirements-linux-v100.lock",
-             "src/dataset.py", "src/patchcore.py", "src/padim.py", "src/model_io.py",
+             "src/dataset.py", "src/patchcore.py", "src/padim.py", "src/model_io.py", "src/categories.py",
              "scripts/train.py", "scripts/predict.py",
              "scripts/splits.py", "scripts/verify_dataset.py", "configs/patchcore.json", "configs/padim.json",
              "manifests/bottle.csv", "manifests/SHA256SUMS", "hpc/verify_gpu.py",

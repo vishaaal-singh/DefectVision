@@ -29,18 +29,19 @@ case "$STAGE" in
     baseline) set --; mode=full ;;
     *) exit 2 ;;
 esac
+category="${DV_CATEGORY:-bottle}"
+case "$category" in
+    bottle|metal_nut|screw) ;;
+    *) echo "Unknown DefectVision category" >&2; exit 2 ;;
+esac
 output="artifacts/$PBS_JOBID"
-run="$output/bottle/$mode"
+run="$output/$category/$mode"
 algorithm="${DV_ALGORITHM:-patchcore}"
 case "$algorithm" in
     patchcore|padim) ;;
     *) echo "Unknown DefectVision algorithm" >&2; exit 2 ;;
 esac
-"$py" -m scripts.train --algorithm "$algorithm" "$@" --device cuda --threads 2 --output "$output"
-if [[ "$STAGE" == baseline && "$algorithm" == patchcore ]]; then
-    "$py" -m scripts.predict "$run/model.pt" --device cuda \
-        --image data/mvtec_ad/bottle/test/broken_large/004.png --output "$run/gpu"
-fi
+"$py" -m scripts.train --algorithm "$algorithm" --category "$category" "$@" --device cuda --threads 2 --output "$output"
 "$py" -m pip freeze > "$run/linux.lock"
 cd "$run"
 sha256sum model.pt metadata.json linux.lock gpu/map_0.npy gpu/predictions.json > SHA256SUMS

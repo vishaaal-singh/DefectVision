@@ -12,6 +12,7 @@ from anomalib.models.image.patchcore.torch_model import PatchcoreModel
 from torch.utils.data import DataLoader, Subset
 
 from src.dataset import ManifestDataset, REFERENCE, SIZE, preprocess
+from src.categories import SPECS
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs/patchcore.json"
 
@@ -36,6 +37,10 @@ def config(path=CONFIG, smoke=False, *, allow_full_cpu=False, **overrides):
                    output="artifacts/BTL-PC-BASE-001")
     elif not smoke and ("count" in cfg or cfg["device"] != "cuda"):
         raise ValueError("Use CUDA, --smoke or the guarded CPU baseline launcher.")
+    if not smoke and cfg["category"] != "bottle":
+        cfg.setdefault("threads", 2)
+        if (cfg["batch_size"], cfg["ratio"], cfg["neighbors"], cfg["seed"], cfg["workers"], cfg["threads"]) != (8, .10, 9, 42, 0, 2):
+            raise ValueError("Category baseline requires the frozen PatchCore configuration")
     return cfg
 
 
@@ -45,7 +50,8 @@ def partition(cfg, split):
     folder = Path(cfg["manifests"])
     filename = cfg["category"] + ".csv"
     fingerprint = hashlib.sha256((folder / filename).read_bytes()).hexdigest()
-    if f"{fingerprint}  {filename}" not in (folder / "SHA256SUMS").read_text().splitlines():
+    if (fingerprint != SPECS[cfg["category"]]["manifest"]
+            or f"{fingerprint}  {filename}" not in (folder / "SHA256SUMS").read_text().splitlines()):
         raise ValueError("Manifest fingerprint mismatch")
     return ManifestDataset(cfg["category"], split, cfg["root"], folder), fingerprint
 
@@ -55,6 +61,8 @@ def fitting_indices(rows, cfg):
            or r["defect_type"] != "good" for r in rows):
         raise ValueError("Only train/good may enter fitting")
     ids = list(range(len(rows)))
+    if len(ids) != SPECS[cfg["category"]]["fit"] or len({r["sample_id"] for r in rows}) != len(ids):
+        raise ValueError("Incomplete or duplicate normal fitting inventory")
     return random.Random(cfg["seed"]).sample(ids, cfg["count"]) if "count" in cfg else ids
 
 
@@ -152,6 +160,9 @@ def restore(checkpoint, device="cpu"):
     state = checkpoint["state"]
     model.memory_bank = torch.empty_like(state["memory_bank"])
     model.load_state_dict(state, strict=True)
+    for name, tensor in model.state_dict().items():
+        if not torch.equal(tensor, state[name]):
+            raise ValueError(f"PatchCore checkpoint tensor changed on reload: {name}")
     check_bank(model.memory_bank, checkpoint["bank"])
     return model.to(device).eval(), cfg
 

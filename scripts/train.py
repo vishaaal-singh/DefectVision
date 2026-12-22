@@ -16,6 +16,7 @@ from PIL import Image
 from src.patchcore import CONFIG, config, fit, infer, partition, reload_model, sync
 from src import padim
 from src.model_io import reload_model as reload_algorithm
+from src.categories import SPECS, probe_row
 
 
 def timed_gpu_fit(cfg):
@@ -108,11 +109,11 @@ def main():
     if artifact.exists():
         raise FileExistsError("Choose a fresh --output directory")
     if cfg["device"] == "cuda":
-        from hpc.verify_inputs import REVISION, verify
+        from hpc.verify_inputs import REVISION, WEIGHT_HASH, verify
 
         if os.environ.get("HF_HUB_OFFLINE") != "1":
             raise RuntimeError("Set HF_HUB_OFFLINE=1 to use verified cached weights")
-        verify()
+        verify(cfg["category"])
         torch.cuda.synchronize()
         torch.cuda.reset_peak_memory_stats()
     if cpu:
@@ -125,19 +126,21 @@ def main():
     if cfg["device"] == "cuda":
         torch.cuda.synchronize()
         meta.update(gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
-                    weight_revision=REVISION, git_commit=os.environ.get("DEFECTVISION_COMMIT"),
+                    weight_revision=REVISION, weight_sha256=WEIGHT_HASH, git_commit=os.environ.get("DEFECTVISION_COMMIT"),
                     peak_allocated_bytes=torch.cuda.max_memory_allocated(),
                     peak_reserved_bytes=torch.cuda.max_memory_reserved())
     meta.update(algorithm="PatchCore", config=cfg, python=platform.python_version(),
                 versions={p: version(p) for p in ("torch", "torchvision", "timm", "anomalib", "numpy", "pillow")},
                 format="torch state_dict with config and memory_bank", smoke=smoke)
+    if not smoke:
+        meta["experiment_id"] = SPECS[cfg["category"]]["experiment"]
     torch.save(dict(config=cfg, bank=meta["bank"], state=model.state_dict()), artifact)
     meta["artifact_bytes"] = artifact.stat().st_size
-    if smoke or cpu:
+    if smoke or cpu or cfg["device"] == "cuda":
         with artifact.open("rb") as stream:
             meta["model_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
         validation, _ = partition(cfg, "validation")
-        row = validation.rows[0]
+        row = probe_row(cfg["category"], validation.rows)
         with Image.open(validation.root / row["image_path"]) as image:
             score, raw, _ = infer(model, image)
             del model
@@ -149,14 +152,13 @@ def main():
                               max_map_delta=float(np.abs(raw-other_raw).max()), atol=1e-6, rtol=0)
         np.testing.assert_allclose(score, other, atol=1e-6, rtol=0)
         np.testing.assert_allclose(raw, other_raw, atol=1e-6, rtol=0)
-        if smoke and cfg["device"] == "cuda":
-            if row["sample_id"] != "bottle/test/broken_large/004":
-                raise ValueError("Unexpected fixed validation probe")
+        if cfg["device"] == "cuda":
             gpu = out / "gpu"
             gpu.mkdir(exist_ok=False)
             np.save(gpu / "map_0.npy", other_raw)
             (gpu / "predictions.json").write_text(json.dumps([
-                dict(sample_id=row["sample_id"], score=other, latency_ms=latency,
+                dict(sample_id=row["sample_id"], label=int(row["label"]), defect_type=row["defect_type"],
+                     score=other, latency_ms=latency,
                      shape=list(other_raw.shape), finite=True, map_file="map_0.npy")
             ], indent=2))
     (out / "metadata.json").write_text(json.dumps(meta, indent=2))

@@ -19,6 +19,8 @@ from src.evaluation_plots import plot_examples, plot_metrics
 from src.patchcore import CONFIG, config, partition
 from src import padim
 from src.model_io import reload_model
+from src.categories import SPECS, frozen_rows
+from hpc.verify_inputs import REVISION, WEIGHT_HASH
 
 
 def parse_args(argv=None):
@@ -29,6 +31,7 @@ def parse_args(argv=None):
     parser.add_argument("--experiment-id", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--algorithm", choices=["patchcore", "padim"], default="patchcore")
+    parser.add_argument("--category", choices=SPECS)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--manifests", type=Path, default=OUT)
@@ -44,9 +47,18 @@ def load_model_inputs(args):
     if meta["smoke"] is not False or meta["algorithm"] != name:
         raise ValueError(f"Expected a full {name} fit")
     cfg = meta["config"]
+    category = cfg["category"]
+    spec = SPECS[category]
+    if getattr(args, "category", None) not in (None, category):
+        raise ValueError("Artifact category does not match requested category")
+    expected_id = spec["experiment"] if algorithm == "patchcore" else "BTL-PD-BASE-001"
+    if args.experiment_id != expected_id or (algorithm == "padim" and category != "bottle"):
+        raise ValueError("Experiment ID/category mismatch")
+    if meta.get("experiment_id", expected_id) != expected_id:
+        raise ValueError("Artifact experiment ID mismatch")
     digest = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     cpu = cfg["device"] == "cpu"
-    expected = (config(args.config or CONFIG, allow_full_cpu=cpu) if algorithm == "patchcore"
+    expected = (config(args.config or CONFIG, allow_full_cpu=cpu, category=category) if algorithm == "patchcore"
                 else padim.config(args.config or padim.CONFIG, allow_full_cpu=cpu))
     if algorithm == "padim" and (args.experiment_id != cfg["experiment_id"]
                                 or meta["experiment_id"] != args.experiment_id
@@ -58,14 +70,14 @@ def load_model_inputs(args):
         raise ValueError("Unexpected CPU baseline identity")
     if (digest != meta["config_sha256"] or "count" in cfg
             or any(cfg[k] != v for k, v in expected.items()
-                   if k not in {"root", "manifests", "output", "workers"})):
+                   if k not in {"root", "manifests", "output"})):
         raise ValueError("Unexpected training configuration")
     local = cfg | dict(root=args.root, manifests=args.manifests)
     data, fingerprint = partition(local, "validation")
     fit, _ = partition(local, "fit")
     if fingerprint != meta["manifest_sha256"]:
         raise ValueError("Training manifest mismatch")
-    category = cfg["category"]
+    frozen_rows(category, args.manifests)
     with (args.manifests / "summary.csv").open(newline="") as f:
         count = next(int(r["validation"]) for r in csv.DictReader(f)
                      if r["category"] == category and r["defect_type"] == "ALL")
@@ -73,18 +85,24 @@ def load_model_inputs(args):
     if (ids != meta["fit_ids"] or len(set(ids)) != REFERENCE[category][0]
             or len(data) != count or len({r["sample_id"] for r in data.rows}) != count):
         raise ValueError("Incomplete or duplicate manifest coverage")
-    if args.experiment_id in ("BTL-PC-BASE-001", "BTL-PD-BASE-001"):
-        expected_counts = {"good": 5, "broken_large": 5, "broken_small": 6, "contamination": 5}
-        if category != "bottle" or Counter(r["defect_type"] for r in data.rows) != expected_counts:
-            raise ValueError("Unexpected Bottle validation inventory")
-        if algorithm == "patchcore" and (meta["embeddings"] != [163856, 1536] or meta["bank"] != [16385, 1536]
-                or meta["dtype"] != "torch.float32" or meta["bank_bytes"] != 100669440):
-            raise ValueError("Unexpected full Bottle embedding or bank geometry")
-        if algorithm == "padim" and (meta["embeddings"] != [209, 100, 56, 56]
+    if Counter(r["defect_type"] for r in data.rows) != spec["validation"]:
+        raise ValueError("Unexpected category validation composition")
+    patches = spec["fit"] * 784
+    bank_rows = int(patches * .10)
+    if algorithm == "patchcore":
+        if (meta["embeddings"] != [patches, 1536] or meta["bank"] != [bank_rows, 1536]
+                or meta["dtype"] != "torch.float32" or meta["bank_bytes"] != bank_rows*1536*4
+                or meta["weight_revision"] != REVISION
+                or meta.get("weight_sha256", WEIGHT_HASH if category == "bottle" else None) != WEIGHT_HASH):
+            raise ValueError("Unexpected full PatchCore geometry or weight identity")
+        if category != "bottle" and (meta.get("experiment_id") != expected_id
+                or meta.get("model_sha256") != args.model_sha256):
+            raise ValueError("Missing category artifact identity")
+    if algorithm == "padim" and (meta["embeddings"] != [209, 100, 56, 56]
                 or meta["mean"] != [100, 3136] or meta["inv_covariance"] != [3136, 100, 100]
                 or meta["regularization"] != padim.REGULARIZATION or meta["dtype"] != "torch.float32"
                 or meta["weight_revision"] != cfg["weight_revision"] or meta["weight_sha256"] != cfg["weight_sha256"]):
-            raise ValueError("Unexpected full PaDiM statistics")
+        raise ValueError("Unexpected full PaDiM statistics")
     with args.artifact.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != args.model_sha256:
             raise ValueError("Model fingerprint mismatch")
@@ -98,7 +116,7 @@ def load_model_inputs(args):
 
     return data, model, dict(algorithm=meta["algorithm"], category=category,
                              model_sha256=args.model_sha256, manifest_sha256=fingerprint,
-                             experiment_id=args.experiment_id)
+                             experiment_id=args.experiment_id, config_sha256=digest)
 
 
 def load_patchcore_inputs(args):
@@ -131,6 +149,8 @@ def evaluate(data, predict, identity, folder):
         score, raw = predict(item.image)
         if tuple(item.gt_mask.shape) != SIZE or raw.shape != SIZE:
             raise ValueError("Expected 224 × 224 masks and maps")
+        if bool(item.gt_mask.any()) != bool(item.gt_label.item()):
+            raise ValueError(f"Empty defective or nonempty normal mask: {row['sample_id']}")
         labels.append(int(item.gt_label.item()))
         scores.append(score)
         masks.append(item.gt_mask.numpy())
@@ -159,7 +179,8 @@ def evaluate(data, predict, identity, folder):
                   calibration.pixel_threshold, [rows[i]["sample_id"] for i in indices])
     calibration.save(folder / "calibration.json")
     restored = Calibration.load(folder / "calibration.json", model_sha256=identity["model_sha256"],
-                                manifest_sha256=identity["manifest_sha256"])
+                                manifest_sha256=identity["manifest_sha256"], category=identity["category"],
+                                config_sha256=identity.get("config_sha256"))
     decisions, binary_maps = restored.apply(scores, maps)
     np.testing.assert_array_equal(decisions, classify(scores, image["threshold"]))
     np.testing.assert_array_equal(binary_maps, classify(maps, pixel["threshold"]))
