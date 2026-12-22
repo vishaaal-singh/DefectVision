@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from scripts.evaluate import load_patchcore_inputs, parse_args
+from scripts.evaluate import load_model_inputs, parse_args
 from src.dataset import preprocess
 from src.patchcore import sync
 
@@ -41,7 +41,7 @@ def measure(model, path, device):
 def main():
     args = parse_args()
     torch.set_num_threads(4)
-    data, model, identity = load_patchcore_inputs(args)
+    data, model, identity = load_model_inputs(args)
     warmup, repetitions = 5, 2
     for row in data.rows[:warmup]:
         measure(model, data.root / row["image_path"], args.device)

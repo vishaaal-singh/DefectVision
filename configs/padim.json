@@ -1,0 +1,18 @@
+{
+  "algorithm": "PaDiM",
+  "experiment_id": "BTL-PD-BASE-001",
+  "category": "bottle",
+  "root": "data/mvtec_ad",
+  "manifests": "manifests",
+  "backbone": "resnet18",
+  "weights": "timm/resnet18.a1_in1k",
+  "layers": ["layer1", "layer2", "layer3"],
+  "n_features": 100,
+  "resolution": 224,
+  "seed": 42,
+  "batch_size": 8,
+  "device": "cuda",
+  "workers": 0,
+  "output": "artifacts/padim",
+  "smoke": {"experiment_id": "BTL-PD-SMOKE-001", "count": 8, "device": "cpu", "batch_size": 1, "threads": 4}
+}

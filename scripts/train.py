@@ -14,6 +14,8 @@ import torch
 from PIL import Image
 
 from src.patchcore import CONFIG, config, fit, infer, partition, reload_model, sync
+from src import padim
+from src.model_io import reload_model as reload_algorithm
 
 
 def timed_gpu_fit(cfg):
@@ -82,7 +84,8 @@ def full_cpu(cfg):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", default=CONFIG)
+    parser.add_argument("--algorithm", choices=["patchcore", "padim"], default="patchcore")
+    parser.add_argument("--config")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--allow-full-cpu", action="store_true")
     for name in ("category", "device", "root", "manifests", "output"):
@@ -90,10 +93,15 @@ def main():
     parser.add_argument("--threads", type=int)
     args = vars(parser.parse_args())
     smoke = args.pop("smoke")
+    algorithm = args.pop("algorithm")
+    path = args.pop("config")
+    if algorithm == "padim":
+        train_padim(padim.config(path or padim.CONFIG, smoke, **args), smoke)
+        return
     cpu = args["allow_full_cpu"]
     if cpu and (os.environ.get("DV_CPU_PARENT") != str(os.getppid()) or os.environ.get("HF_HUB_OFFLINE") != "1"):
         parser.error("Use python -m scripts.cpu_baseline --allow-full-cpu")
-    cfg = config(args.pop("config"), smoke, **args)
+    cfg = config(path or CONFIG, smoke, **args)
     out = Path(cfg["output"]) / cfg["category"] / ("smoke" if smoke else "full")
     out.mkdir(parents=True, exist_ok=True)
     artifact = out / "model.pt"
@@ -151,6 +159,57 @@ def main():
                 dict(sample_id=row["sample_id"], score=other, latency_ms=latency,
                      shape=list(other_raw.shape), finite=True, map_file="map_0.npy")
             ], indent=2))
+    (out / "metadata.json").write_text(json.dumps(meta, indent=2))
+    print(meta)
+
+
+def train_padim(cfg, smoke):
+    from scripts.predict import examples
+
+    out = Path(cfg["output"]) / cfg["category"] / ("smoke" if smoke else "full")
+    out.mkdir(parents=True, exist_ok=True)
+    artifact = out / "model.pt"
+    if artifact.exists():
+        raise FileExistsError("Choose a fresh --output directory")
+    if cfg["device"] == "cuda":
+        torch.cuda.reset_peak_memory_stats()
+    model, meta = padim.fit(cfg)
+    meta.update(algorithm="PaDiM", experiment_id=cfg["experiment_id"], config=cfg,
+                config_sha256=hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest(),
+                weight_revision=cfg["weight_revision"], weight_sha256=cfg["weight_sha256"],
+                git_commit=os.environ.get("DEFECTVISION_COMMIT"), python=platform.python_version(),
+                versions={p: version(p) for p in ("torch", "torchvision", "timm", "anomalib", "numpy", "pillow")},
+                format="torch state_dict with config, feature indices and Gaussian buffers", smoke=smoke)
+    if cfg["device"] == "cuda":
+        meta.update(gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
+                    peak_allocated_bytes=torch.cuda.max_memory_allocated(),
+                    peak_reserved_bytes=torch.cuda.max_memory_reserved())
+    torch.save(dict(algorithm="PaDiM", config=cfg, state=model.state_dict()), artifact)
+    meta["artifact_bytes"] = artifact.stat().st_size
+    with artifact.open("rb") as stream:
+        meta["model_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    validation, _ = partition(cfg, "validation")
+    rows = examples(validation) if smoke else validation.rows[:1]
+    before = []
+    for row in rows:
+        with Image.open(validation.root / row["image_path"]) as image:
+            before.append(infer(model, image))
+    del model
+    restored, embedded = reload_algorithm(artifact, cfg["device"], "padim")
+    if embedded != cfg or restored.idx.tolist() != meta["selected_indices"]:
+        raise ValueError("PaDiM reload configuration or indices changed")
+    meta["reload"] = []
+    for row, (score, raw, _) in zip(rows, before):
+        with Image.open(validation.root / row["image_path"]) as image:
+            other, other_raw, _ = infer(restored, image)
+        np.testing.assert_allclose(score, other, atol=1e-6, rtol=0)
+        np.testing.assert_allclose(raw, other_raw, atol=1e-6, rtol=0)
+        meta["reload"].append(dict(sample=row["sample_id"], score_delta=abs(score-other),
+                                   max_map_delta=float(np.abs(raw-other_raw).max())))
+    if os.name == "nt":
+        import ctypes
+        from scripts.benchmark_fit import peak_mib
+        meta["peak_working_set_mib"] = peak_mib(ctypes.windll.kernel32.GetCurrentProcess())
     (out / "metadata.json").write_text(json.dumps(meta, indent=2))
     print(meta)
 

@@ -2,6 +2,14 @@
 
 Local CPU diagnostics, GPU smoke, full Bottle PatchCore fitting, CPU artifact portability and validation evaluation completed. Held-out evaluation pending.
 
+## BTL-PD-SMOKE-001 · 2026-12-22 · Prepared
+
+PaDiM direct Anomalib 2.1.0 implementation using ResNet-18, ImageNet timm/resnet18.a1_in1k, layers 1–3, 224 square, 100 deterministic channels, seed 42, batch 1, four CPU threads. Same eight fitting IDs as the PatchCore smoke. Covariance fitting uses 0.01 plus 0.00001 diagonal regularization. Expected embedding [8,100,56,56], mean [100,3136], inverse covariance [3136,100,100]. Pretrained weight authorization, local fitting and artifact verification pending. No smoke performance metrics or thresholds.
+
+## BTL-PD-BASE-001 · Pending
+
+Proposed PaDiM on all 209 normal Bottle fitting images, frozen manifest and preprocessing, ResNet-18 layers 1–3, 100 channels, seed 42, float32, batch 8, CUDA with v100env. Full Gaussian statistics and output storage estimates in Phase 10A log. GPU submission requires a later authorized phase.
+
 ## BTL-PC-CPU-FEAS-001 · 2026-12-21 · Completed
 
 Computational diagnostic only. Anomalib 2.1.0 PatchCore on nested normal Bottle samples, same frozen manifest as BTL-PC-SMOKE-001, seed 42. Pretrained WideResNet-50-2 layer2/3, 224 square, float32, ratio 0.10, nine support neighbours. Windows 11, i5-1135G7, four threads, batch 1, Python 3.11.9 and torch 2.6.0+cpu.

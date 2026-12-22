@@ -143,6 +143,10 @@ def fit(cfg):
 
 def reload_model(path, device="cpu"):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    return restore(checkpoint, device)
+
+
+def restore(checkpoint, device="cpu"):
     cfg = checkpoint["config"]
     model = build(cfg, pretrained=False)
     state = checkpoint["state"]
@@ -154,7 +158,7 @@ def reload_model(path, device="cpu"):
 
 @torch.inference_mode()
 def infer(model, image):
-    device = model.memory_bank.device.type
+    device = next(model.parameters()).device.type
     x = preprocess(image).unsqueeze(0).to(device)
     sync(device)
     start = perf_counter()

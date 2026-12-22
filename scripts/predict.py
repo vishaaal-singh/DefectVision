@@ -11,7 +11,8 @@ import torch
 from PIL import Image
 
 from src.dataset import ROOT, SIZE
-from src.patchcore import infer, partition, reload_model
+from src.patchcore import infer, partition
+from src.model_io import reload_model
 
 
 def examples(data):
@@ -55,6 +56,7 @@ def draw(axes, image, raw, row, root, score):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("artifact", type=Path)
+    parser.add_argument("--algorithm", choices=["patchcore", "padim"], default="patchcore")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--validation", action="store_true")
     group.add_argument("--image", type=Path)
@@ -65,7 +67,7 @@ def main():
     parser.add_argument("--manifests")
     args = parser.parse_args()
     torch.set_num_threads(4)
-    model, cfg = reload_model(args.artifact, args.device)
+    model, cfg = reload_model(args.artifact, args.device, args.algorithm)
     for key in ("root", "manifests"):
         if getattr(args, key):
             cfg[key] = getattr(args, key)
@@ -78,7 +80,7 @@ def main():
                                  squeeze=False, layout="constrained")
         for ax, title in zip(axes[0], ["Input", "Anomaly map", "Overlay", "Ground truth"]):
             ax.set_title(title)
-        fig.suptitle("PatchCore  /  raw scores  •  per-image min–max colors for display only")
+        fig.suptitle(f"{cfg.get('algorithm', 'PatchCore')}  /  raw scores  •  per-image min–max colors for display only")
     results = []
     for i, row in enumerate(rows):
         with Image.open(data.root / row["image_path"]) as image:

@@ -6,6 +6,20 @@ Industrial visual anomaly detection and defect localization with normal-only mod
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
 
+## PaDiM comparison
+
+PaDiM uses the same manifest and input preprocessing as PatchCore with ResNet-18, layers 1–3, 100 selected channels and position-specific Gaussian statistics. The pretrained weight revision, digest and size must be pinned in configs/padim.json after the authorized download.
+
+With the verified weight cache and a fresh output directory, run the eight-image local diagnostic.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m scripts.train --algorithm padim --smoke
+.\.venv\Scripts\python.exe -m scripts.predict --algorithm padim artifacts/padim/bottle/smoke/model.pt --validation --plot
+```
+
+For a future authorized full PaDiM artifact, use the same evaluation and latency commands below with `--algorithm padim --experiment-id BTL-PD-BASE-001`, the verified PaDiM model path and digest, and fresh output directories. Smoke artifacts are rejected by full validation. PaDiM's raw image score is the maximum of its smoothed Mahalanobis map.
+
 ## Validation evaluation
 
 Run the synthetic checks without fitting or loading any weights from the repository root.

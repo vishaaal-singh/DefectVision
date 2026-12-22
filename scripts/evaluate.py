@@ -16,7 +16,9 @@ from src.dataset import MEAN, STD, OUT, ROOT, SIZE, REFERENCE
 from src.evaluation import (classify, image_metrics, pixel_metrics, select_image_threshold,
                             select_pixel_threshold, validation_only)
 from src.evaluation_plots import plot_examples, plot_metrics
-from src.patchcore import CONFIG, config, partition, reload_model
+from src.patchcore import CONFIG, config, partition
+from src import padim
+from src.model_io import reload_model
 
 
 def parse_args(argv=None):
@@ -26,22 +28,30 @@ def parse_args(argv=None):
     parser.add_argument("--model-sha256", required=True)
     parser.add_argument("--experiment-id", required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--config", type=Path, default=CONFIG)
+    parser.add_argument("--algorithm", choices=["patchcore", "padim"], default="patchcore")
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--manifests", type=Path, default=OUT)
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     return parser.parse_args(argv)
 
 
-def load_patchcore_inputs(args):
+def load_model_inputs(args):
     validation_only(args.split)
+    algorithm = getattr(args, "algorithm", "patchcore")
+    name = {"patchcore": "PatchCore", "padim": "PaDiM"}[algorithm]
     meta = json.loads(args.artifact.with_name("metadata.json").read_text())
-    if meta["smoke"] is not False or meta["algorithm"] != "PatchCore":
-        raise ValueError("Expected a full PatchCore fit")
+    if meta["smoke"] is not False or meta["algorithm"] != name:
+        raise ValueError(f"Expected a full {name} fit")
     cfg = meta["config"]
     digest = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
     cpu = cfg["device"] == "cpu"
-    expected = config(args.config, allow_full_cpu=cpu)
+    expected = (config(args.config or CONFIG, allow_full_cpu=cpu) if algorithm == "patchcore"
+                else padim.config(args.config or padim.CONFIG, allow_full_cpu=cpu))
+    if algorithm == "padim" and (args.experiment_id != cfg["experiment_id"]
+                                or meta["experiment_id"] != args.experiment_id
+                                or meta["model_sha256"] != args.model_sha256):
+        raise ValueError("Unexpected PaDiM baseline identity")
     if cpu and (cfg != expected or args.experiment_id != "BTL-PC-BASE-001"
                 or meta.get("experiment_id") != args.experiment_id
                 or meta.get("model_sha256") != args.model_sha256):
@@ -63,27 +73,40 @@ def load_patchcore_inputs(args):
     if (ids != meta["fit_ids"] or len(set(ids)) != REFERENCE[category][0]
             or len(data) != count or len({r["sample_id"] for r in data.rows}) != count):
         raise ValueError("Incomplete or duplicate manifest coverage")
-    if args.experiment_id == "BTL-PC-BASE-001":
+    if args.experiment_id in ("BTL-PC-BASE-001", "BTL-PD-BASE-001"):
         expected_counts = {"good": 5, "broken_large": 5, "broken_small": 6, "contamination": 5}
         if category != "bottle" or Counter(r["defect_type"] for r in data.rows) != expected_counts:
             raise ValueError("Unexpected Bottle validation inventory")
-        if (meta["embeddings"] != [163856, 1536] or meta["bank"] != [16385, 1536]
+        if algorithm == "patchcore" and (meta["embeddings"] != [163856, 1536] or meta["bank"] != [16385, 1536]
                 or meta["dtype"] != "torch.float32" or meta["bank_bytes"] != 100669440):
             raise ValueError("Unexpected full Bottle embedding or bank geometry")
+        if algorithm == "padim" and (meta["embeddings"] != [209, 100, 56, 56]
+                or meta["mean"] != [100, 3136] or meta["inv_covariance"] != [3136, 100, 100]
+                or meta["regularization"] != padim.REGULARIZATION or meta["dtype"] != "torch.float32"
+                or meta["weight_revision"] != cfg["weight_revision"] or meta["weight_sha256"] != cfg["weight_sha256"]):
+            raise ValueError("Unexpected full PaDiM statistics")
     with args.artifact.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != args.model_sha256:
             raise ValueError("Model fingerprint mismatch")
-    model, embedded = reload_model(args.artifact, args.device)
-    if embedded != cfg or model.memory_bank.shape != (int(len(ids) * 784 * cfg["ratio"]), 1536):
+    model, embedded = reload_model(args.artifact, args.device, algorithm)
+    if embedded != cfg:
         raise ValueError("Checkpoint metadata mismatch")
+    if algorithm == "patchcore" and model.memory_bank.shape != (int(len(ids) * 784 * cfg["ratio"]), 1536):
+        raise ValueError("Checkpoint bank geometry mismatch")
+    if algorithm == "padim" and model.idx.tolist() != meta["selected_indices"]:
+        raise ValueError("Checkpoint feature index mismatch")
 
     return data, model, dict(algorithm=meta["algorithm"], category=category,
                              model_sha256=args.model_sha256, manifest_sha256=fingerprint,
                              experiment_id=args.experiment_id)
 
 
+def load_patchcore_inputs(args):
+    return load_model_inputs(args)
+
+
 def patchcore_inputs(args):
-    data, model, identity = load_patchcore_inputs(args)
+    data, model, identity = load_model_inputs(args)
 
     @torch.inference_mode()
     def predict(tensor):
