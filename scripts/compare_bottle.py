@@ -12,19 +12,27 @@ import numpy as np
 from PIL import Image
 
 from src.calibration import Calibration
+from src.categories import SPECS
 from src.patchcore import partition
 
 
-def read_run(model, folder, latency, algorithm):
+def read_run(model, folder, latency, algorithm, category="bottle"):
     meta = json.loads(model.with_name("metadata.json").read_text())
-    if meta["algorithm"] != algorithm or meta["smoke"] or len(meta["fit_ids"]) != 209:
-        raise ValueError("Expected full Bottle model")
+    spec = SPECS[category]
+    if (meta["algorithm"] != algorithm or meta["smoke"] or meta["config"]["category"] != category
+            or len(meta["fit_ids"]) != spec["fit"] or meta["manifest_sha256"] != spec["manifest"]):
+        raise ValueError("Expected full category model")
+    config_hash = hashlib.sha256(json.dumps(meta["config"], sort_keys=True).encode()).hexdigest()
+    if config_hash != meta["config_sha256"]:
+        raise ValueError("Configuration fingerprint mismatch")
     with model.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     cal = Calibration.load(folder / "calibration.json", model_sha256=digest,
-                           manifest_sha256=meta["manifest_sha256"])
+                           manifest_sha256=meta["manifest_sha256"], category=category,
+                           config_sha256=config_hash if category != "bottle" else None)
     metrics = json.loads((folder / "metrics.json").read_text())
-    if cal.algorithm != algorithm or cal.validation_metrics != metrics or cal.sample_count != 21:
+    if (cal.algorithm != algorithm or cal.validation_metrics != metrics
+            or cal.sample_count != sum(spec["validation"].values())):
         raise ValueError("Unexpected validation calibration")
     with np.load(folder / "raw.npz", allow_pickle=False) as payload:
         raw = {name: payload[name] for name in payload.files}
@@ -36,7 +44,9 @@ def read_run(model, folder, latency, algorithm):
     timing = json.loads(latency.read_text())
     if (timing["identity"]["model_sha256"] != digest or timing["device"] != "cpu"
             or timing["threads"] != 4 or timing["batch_size"] != 1
-            or timing["warmup_iterations"] != 5 or timing["measured_iterations"] != 42):
+            or timing["identity"]["category"] != category
+            or timing["identity"]["manifest_sha256"] != spec["manifest"]
+            or timing["warmup_iterations"] != 5 or timing["measured_iterations"] != 2*cal.sample_count):
         raise ValueError("Incompatible latency benchmark")
     return dict(meta=meta, metrics=metrics, raw=raw, masks=masks, decisions=decisions,
                 timing=timing["statistics"], calibration=cal)

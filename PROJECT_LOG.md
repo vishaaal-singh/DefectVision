@@ -2,7 +2,7 @@
 
 ## Current Project State
 
-2026-12-22 · Phase 10B completed. PaDiM GPU smoke, full fitting job 1201170, CPU portability, 21-image validation and CPU benchmark passed. PatchCore versus PaDiM comparison saved. All 23 regression tests passed. Final selection, ablations and held-out evaluation pending.
+2026-12-22 · Phase 11A in progress. Verified category-specific staging and 28 regression tests. Metal Nut full PatchCore job 1201783 running; Screw authorized sequentially after Metal Nut integrity verification. Final selection, ablations and held-out evaluation pending.
 
 ## Phase 1 · 2026-12-21 · Initialization and feasibility
 
@@ -453,3 +453,105 @@ CPU benchmark after evaluation completed, no concurrent independent evaluation: 
 Created scripts/compare_bottle.py and ran it on verified PatchCore and PaDiM full artifacts, validation folders, and latency.json files (PatchCore repeat, PaDiM full). Checks artifact SHA, calibrated model/manifest identities, 21 exact IDs, equal binary truth masks, matching all 209 fit IDs, each independent calibration's saved decision/mask arrays and matching 5/42 CPU timing protocol. Output artifacts/evaluation/bottle-comparison/comparison.csv, comparison.md, metrics.png, resources.png, examples.png, examples.json. Visually reviewed comparison plots. Both detectors had image AUROC/AP/F1 1 on validation, and all five good-image masks empty even when per-image normalized heatmaps display bright regions. Pixel AP PatchCore 0.667232, PaDiM 0.583682; F1 0.677941 vs 0.640105, IoU 0.512792 vs 0.470701. PaDiM recall 0.879199 vs PatchCore 0.822424; false-positive pixels 41287 vs 28726 and false-negative pixels 5747 vs 8448. Per-defect pooled matching masks: broken_large PatchCore FP 9548 FN 1872, PaDiM FP 13623 FN 1818; broken_small 6460/797 vs 11965/1017; contamination 12718/5779 vs 15699/2912. In example broken_large/004 both masks extend beyond the defect, more so PaDiM (FP 2743 vs 1883); broken_small/003 PaDiM broad mask includes surrounding rim and misses part of defect (FP 2983 FN 881 vs 1339/587); contamination/002 PaDiM covers all ground-truth pixels (FN 0 vs 27) but includes a stray spot and extra surrounding area (FP 912 vs 483). Good/000 both empty masks. Display scales per image; comparisons use raw-derived binary masks.
 
 Measured fit 38.971 vs 15.751 s, artifact 191.089 vs 131.494 MiB, CUDA peak allocated 1626.4 vs 877.268 MiB and reserved 1786 vs 1046 MiB, CPU mean forward 346.526 vs 58.937 ms, end-to-end 369.661 vs 81.305 ms (PatchCore then PaDiM). Approximately 5.88x lower measured mean CPU forward latency for PaDiM. Different backbones (WideResNet-50-2 vs ResNet-18), feature grids (28 square vs 56 square) and statistical operations; this is a complete configuration comparison, with single GPU fits and validation-only thresholds. No repeated GPU timing comparison. No claim of generalization or final selection. All 23 offline tests passed and pip check reported no broken requirements. Updated README.md, EXPERIMENTS.md, PROJECT_LOG.md and new comparison script. No held-out evaluation, other category runs or ablations. Stop at Phase 10B.
+
+### Phase 11A · 2026-12-22 · Multi-category PatchCore
+
+Frozen inventories verified: Metal Nut 220 normal fit/30 validation (6 per type), Screw 320 fit/40 validation (10 good, 6 per defect type). Fixed probes metal_nut/test/bent/006 and screw/test/manipulated_front/002 belong to validation. All 30 defective Screw resized masks retain foreground; grayscale RGB channel replication verified before normalization. Existing model fit and preprocessing operations preserved. Added src/categories.py frozen identity and counts, hpc/stage_category.py fit/probe-only archives, category-aware verifier/launcher/prediction/evaluation/benchmark, legacy-compatible optional configuration SHA in calibration and category mismatch checks. Full GPU training saves raw fixed-probe output following strict state equality reload inside the same process. No redundant smoke. Initial 27 tests and pip check passed. Commit bacf98cdfc9f670cf2d728a7410e9e89a36c6478.
+
+Original verified archives Metal Nut SHA-256 86e3c8e163ceb19146ad3ddc408e85cc34ae02e0da430e07a73bac6bbb48532a, Screw 0a27a365a21e472d19b9fb48cb8e4002b49fabe083bff7f4c16fa57d78154f10. hpc.stage_category used exact members from raw archives and compared each selected local image hash. Metal Nut subset 109803520 bytes, SHA ac570dcec87c92e0221df21f6001341c818384f58f91feaa9343168902900caf; Screw subset 131143680 bytes, SHA 85dbf72c9a5dc8f43e936e1e3e793adc6332205e5742539ecce53a3f095fff6b. Source archive SHA b5eabf2f82e0a9295e24bed279eb3626fb420504c9ff6cec1901f0fc803579bb. Initial PADUM strict SSH preflight: debug enabled, V100 resources present, prior job exit 0, 2.68 GiB headroom, v100env Python 3.11.18 and clean pip check, both runtime directories present. Estimated combined subset, extraction, models about 0.94 GB. No held-out images extracted for either new category. User authorized sequential Metal Nut then Screw jobs, 1 GPU, 2 CPUs, 12 GB host, 30-minute debug limit, STAGE=baseline,DV_RUNTIME=v100env,DV_ALGORITHM=patchcore,DV_CATEGORY per run.
+
+SCP/SFTP and direct upload reset repeatedly, including corrupted MAC with one supported cipher. Secure Curve25519 SSH commands worked. A ready-handshake paced binary upload verified source and Metal Nut index, failed after 3908608 bytes of Metal Nut archive; retained partial, no deletion. Auto-approval usage limit blocked a resume until 17:29 IST. User resumed after reset. Authenticated AES-GCM connection with 16 KiB chunks and 1 ms pacing verified partial hash and resumed both complete archives plus index. Remote source member hashes matched. Staged Metal Nut only, preflight caught shadowing of imported digest in the verifier; fixed loop variable and added test_subset_input_hashes. All 28 tests and pip check passed, commit 0b1c0ec24f4b55f220e0c1867aa09785a33d2e4c. Transferred fix archive and verified hashes before applying. Extracted Screw subset, verified all selected image hashes (221 Metal Nut and 321 Screw) and exact membership, frozen manifest SHA 396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6 and 7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83, pretrained SHA 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000. Both input verifiers and pip check passed; COMMIT updated 0b1c0ec, bash -n passed, quota 102140360 KiB against 104857600 KiB soft. Preserved Bottle data, prior runs and environments. Submitted Metal Nut job 1201783 at 18:05:16 IST, started 18:05:17. Actual V100 32 GB driver 550.90.07, glibc 2.17, Python 3.11.18.
+
+Metal Nut 1201783 exit 0, source all five hashes passed before Screw submitted. Screw 1201791 queued 18:11:45 and started 18:11:46 IST, exit 0, all five source hashes passed. Metal Nut retrieval interrupted at 133595136 bytes; VPN temporarily lost DNS, user reconnected, SFTP reget resumed Metal Nut and SCP retrieved Screw. Verified every local SHA-256 prior to load. Both strict CPU state reloads and fixed-probe cross-device hpc.compare passed unchanged tolerances. Ran scripts.predict --category metal_nut/screw --device cpu on the frozen respective probes, scripts.evaluate --category with exact source model SHA and experiment ID, scripts.benchmark_inference with same four-thread 5-warmup/2-cycle protocol (60 and 80 measured predictions) sequentially after the transfers and evaluation. Calibration includes optional explicit config SHA-256 and category checks; validated all decisions/masks on reload. User requested token conservation; no duplicate jobs. Measured full results and exact metadata below.
+
+## MNT-PC-BASE-001 ? 2026-12-22 ? Passed
+
+Metal Nut, all 220 normal images, frozen manifest 396b561585c2645f5880a2491d2835032142c05afb50e410607ccb775ce6e2b6, 30 validation images. WideResNet-50-2 revision 30f73aceaaa1911830a9795b83ab1908dba18719 SHA-256 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000, layer2/3, 224 square, ratio 0.10, nine neighbours, seed 42, batch 8, float32, two fitting threads, workers 0. Source 0b1c0ec24f4b55f220e0c1867aa09785a33d2e4c; configuration SHA-256 38b54fb3e7ed0ce617cb6f2d22daf434ccd8b0b9162fafa0635798f613c7aecc.
+PBS job 1201783, V100 32 GB driver 550.90.07, glibc 2.17, Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}, CUDA 11.8. One GPU, two CPUs, 12 GB host, 30-minute debug request. Queue wait 1 s, walltime 321 s, CPU time 89 s, host RAM 1305596 KB, exit 0.
+First features {'layer2': [8, 512, 28, 28], 'layer3': [8, 1024, 14, 14]}; embedding [172480, 1536], projection [172480, 297], bank [17248, 1536], finite float32 cuda:0. Setup 4.608934 s, collection 23.856180 s, projection 0.744586 s, sampling 26.859106 s, total 56.068805 s. CUDA peak allocated 1789739520 bytes, reserved 1956642816 bytes, bank 105971712 bytes, artifact 205673690 bytes, model SHA-256 5ba61693f9c00a0f29e45ef7009e2b156b2f08f3ce1cd15391db0b850fa202fa.
+All five source and local hashes passed, all fitting IDs exact in metadata.json. Strict reload checked every state tensor, GPU score/map deltas zero. CPU portability fixed probe metal_nut/test/bent/006: GPU raw score 47.51458740234375, CPU 47.514625549316406; score delta 3.814697266e-05, max map delta 0.0004272460938, mean 7.170476601e-05, existing atol 0.001 and rtol 0.0001 passed.
+Image threshold 40.955326080322266, pixel threshold 36.7021369934082, separate maximum validation F1, equality positive, lowest tied cutoff. Calibration reload reproduced decisions and maps. Validation only.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 0.972222 | 0.987433 |
+| average_precision | 0.994048 | 0.895966 |
+| precision | 1 | 0.792604 |
+| recall | 0.958333 | 0.89315 |
+| f1 | 0.978723 | 0.839878 |
+| accuracy | 0.966667 | 0.9598 |
+| fpr | 0 | 0.03128 |
+| fnr | 0.0416667 | 0.10685 |
+| iou | 0.958333 | 0.723957 |
+| tp | 23 | 158703 |
+| tn | 6 | 1.28606e+06 |
+| fp | 0 | 41527 |
+| fn | 1 | 18986 |
+
+CPU benchmark Windows, four threads, batch 1, five warmups and 60 measured predictions, two validation cycles, no concurrent independent evaluation.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 19.261 | 18.943 | 1.908 | 22.132 |
+| forward_ms | 367.810 | 367.857 | 26.664 | 402.635 |
+| end_to_end_ms | 387.098 | 388.304 | 27.686 | 424.090 |
+
+Artifacts artifacts/phase11a-retrieved/metal_nut/full/; raw predictions, calibration and plots artifacts/evaluation/MNT-PC-BASE-001/; latency artifacts/evaluation/MNT-PC-BASE-001-latency/.
+
+## SCR-PC-BASE-001 ? 2026-12-22 ? Passed
+
+Screw, all 320 normal images, frozen manifest 7f3d48496b9c7882e7eb8472b16e80846821d84d716ac2f8ad6d1a6890776e83, 40 validation images. WideResNet-50-2 revision 30f73aceaaa1911830a9795b83ab1908dba18719 SHA-256 03b71d65fb2c73bb0de079a1781009f27a782ec481d2f64ab3bde9b1cdec3000, layer2/3, 224 square, ratio 0.10, nine neighbours, seed 42, batch 8, float32, two fitting threads, workers 0. Source 0b1c0ec24f4b55f220e0c1867aa09785a33d2e4c; configuration SHA-256 da0f1037912b16571494017c15e0e4c5bca5ff7bbbc6e5fe1c64ca401c554a19.
+PBS job 1201791, V100 32 GB driver 550.90.07, glibc 2.17, Python 3.11.18, versions {'torch': '2.6.0+cu118', 'torchvision': '0.21.0+cu118', 'timm': '1.0.32', 'anomalib': '2.1.0', 'numpy': '2.2.6', 'pillow': '11.3.0'}, CUDA 11.8. One GPU, two CPUs, 12 GB host, 30-minute debug request. Queue wait 1 s, walltime 128 s, CPU time 115 s, host RAM 1078072 KB, exit 0.
+First features {'layer2': [8, 512, 28, 28], 'layer3': [8, 1024, 14, 14]}; embedding [250880, 1536], projection [250880, 306], bank [25088, 1536], finite float32 cuda:0. Setup 2.506457 s, collection 9.815637 s, projection 0.159109 s, sampling 53.269271 s, total 65.750475 s. CUDA peak allocated 2576779776 bytes, reserved 2745171968 bytes, bank 154140672 bytes, artifact 253842650 bytes, model SHA-256 8e500a15283cbe8e1bcc749fa16261c24bc5eb774abbe630d9e194a0b35e41a1.
+All five source and local hashes passed, all fitting IDs exact in metadata.json. Strict reload checked every state tensor, GPU score/map deltas zero. CPU portability fixed probe screw/test/manipulated_front/002: GPU raw score 30.543811798095703, CPU 30.543983459472656; score delta 0.000171661377, max map delta 0.0004482269287, mean 7.621786062e-05, existing atol 0.001 and rtol 0.0001 passed.
+Image threshold 29.55677032470703, pixel threshold 34.2605094909668, separate maximum validation F1, equality positive, lowest tied cutoff. Calibration reload reproduced decisions and maps. Validation only.
+
+| Metric | Image | Pixel |
+|---|---:|---:|
+| auroc | 0.976667 | 0.988693 |
+| average_precision | 0.992192 | 0.295955 |
+| precision | 0.9375 | 0.357157 |
+| recall | 1 | 0.347451 |
+| f1 | 0.967742 | 0.352237 |
+| accuracy | 0.95 | 0.996602 |
+| fpr | 0.2 | 0.00166708 |
+| fnr | 0 | 0.652549 |
+| iou | 0.9375 | 0.213767 |
+| tp | 30 | 1854 |
+| tn | 8 | 1.99837e+06 |
+| fp | 2 | 3337 |
+| fn | 0 | 3482 |
+
+CPU benchmark Windows, four threads, batch 1, five warmups and 80 measured predictions, two validation cycles, no concurrent independent evaluation.
+
+| Latency ms | Mean | Median | Population SD | P95 |
+|---|---:|---:|---:|---:|
+| preprocess_ms | 21.869 | 20.782 | 9.384 | 23.764 |
+| forward_ms | 478.456 | 482.240 | 24.413 | 514.146 |
+| end_to_end_ms | 500.352 | 503.995 | 28.806 | 535.769 |
+
+Artifacts artifacts/phase11a-retrieved/screw/full/; raw predictions, calibration and plots artifacts/evaluation/SCR-PC-BASE-001/; latency artifacts/evaluation/SCR-PC-BASE-001-latency/.
+
+## PatchCore category comparison ? 2026-12-22
+
+| Metric | Bottle | Metal Nut | Screw |
+|---|---:|---:|---:|
+| Image AUROC | 1.0000 | 0.9722 | 0.9767 |
+| Image AP | 1.0000 | 0.9940 | 0.9922 |
+| Image F1 | 1.0000 | 0.9787 | 0.9677 |
+| Pixel AUROC | 0.9839 | 0.9874 | 0.9887 |
+| Pixel AP | 0.6672 | 0.8960 | 0.2960 |
+| Pixel F1 | 0.6779 | 0.8399 | 0.3522 |
+| Pixel IoU | 0.5128 | 0.7240 | 0.2138 |
+| Fit seconds | 38.9707 | 56.0688 | 65.7505 |
+| CPU mean forward ms | 346.5261 | 367.8097 | 478.4558 |
+| Artifact MiB | 191.0891 | 196.1457 | 242.0832 |
+| Bank MiB | 96.0059 | 101.0625 | 147.0000 |
+| Peak allocated GPU MiB | 1626.3979 | 1706.8286 | 2457.4087 |
+| Median defective mask area px | 2329.5000 | 2072.5000 | 164.5000 |
+| Median defective IoU | 0.5446 | 0.5037 | 0.0000 |
+
+Screw median mask area 164.5 pixels versus Bottle 2329.5 and Metal Nut 2072.5, with much lower pooled pixel AP/F1 and median defective IoU zero. This supports the small-defect localization hypothesis on validation; category texture, defect diversity, and imbalance also differ, so causation is unestablished. Screw pixel AUROC remains high despite low AP and recall; its positive pixels are sparse. Metal Nut flip/020 localized strongly, color/004 missed all 227 defective pixels. Screw thread_top/019 had TP 274, FP 108, FN 100; manipulated_front/002 missed all 119 defective pixels. Bottle contamination/010 was a strong example while contamination/007 over-localized (6666 FP). All normal validation masks were empty across categories. Independent thresholds have category-specific raw units. Results remain validation-only.
+Comparison tables, plots and selected examples in artifacts/evaluation/patchcore-category-comparison/. No held-out, ablation, new algorithm or final selection.
+
+All 28 offline regression tests passed (HF_HUB_OFFLINE=1 python -m unittest discover -s tests); pip check clean. Reusable scripts.compare_categories verifies all three model/calibration/manifest/config/benchmark identities, creates CSV/JSON/Markdown, metrics/resources and qualitative best/worst/normal plots. No held-out inference. Next task review planned ablations.

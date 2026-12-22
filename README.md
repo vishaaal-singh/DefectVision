@@ -2,9 +2,38 @@
 
 Industrial visual anomaly detection and defect localization with normal-only model fitting. The first planned baseline is PatchCore on MVTec AD Bottle, followed by PaDiM.
 
-**Status** — Full Bottle PatchCore and PaDiM fitting on V100, CPU portability and validation comparison passed. Both achieve image AUROC/AP/F1 1.000 on the 21 frozen validation images. Pixel AUROC/AP/F1 are 0.9839/0.6672/0.6779 for PatchCore and 0.9800/0.5837/0.6401 for PaDiM. Calibration candidates are saved. Final selection, planned ablations and held-out evaluation are pending.
+**Status** — Full PatchCore baselines for Bottle, Metal Nut and Screw and full Bottle PaDiM have passed fitting, CPU portability, validation and repeated CPU benchmarks. Calibration candidates and comparison reports are saved. Final selection, ablations and held-out evaluation are pending.
 
 See the [handoff](PROJECT_LOG.md) for environment and acquisition details, the [plan](PROJECT_PLAN.md) for evaluation design and the [registry](EXPERIMENTS.md) for runs.
+
+## Multi-category PatchCore validation
+
+Metal Nut PBS 1201783 and Screw PBS 1201791 completed with exit 0. Identical PatchCore configuration, separate frozen category manifests, artifacts and thresholds. The verified full model folders are artifacts/phase11a-retrieved/metal_nut/full/ and artifacts/phase11a-retrieved/screw/full/. Verify SHA256SUMS against the source before loading and use new output directories when repeating.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+foreach ($category in 'metal_nut','screw') {
+    $folder = "artifacts/phase11a-retrieved/$category/full"
+    $meta = Get-Content "$folder/metadata.json" -Raw | ConvertFrom-Json
+    .\.venv\Scripts\python.exe -m scripts.evaluate "$folder/model.pt" --category $category --model-sha256 $meta.model_sha256 --experiment-id $meta.experiment_id --output "artifacts/evaluation/$($meta.experiment_id)"
+    .\.venv\Scripts\python.exe -m scripts.benchmark_inference "$folder/model.pt" --category $category --model-sha256 $meta.model_sha256 --experiment-id $meta.experiment_id --output "artifacts/evaluation/$($meta.experiment_id)-latency"
+}
+```
+
+The reusable comparison reads verified saved outputs without inference. Use a fresh output directory on repeats.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.compare_categories --bottle-model artifacts/phase7h-retrieved/full/model.pt --bottle-eval artifacts/evaluation/BTL-PC-BASE-001 --bottle-latency artifacts/evaluation/BTL-PC-BASE-001-latency-repeat/latency.json --metal_nut-model artifacts/phase11a-retrieved/metal_nut/full/model.pt --metal_nut-eval artifacts/evaluation/MNT-PC-BASE-001 --metal_nut-latency artifacts/evaluation/MNT-PC-BASE-001-latency/latency.json --screw-model artifacts/phase11a-retrieved/screw/full/model.pt --screw-eval artifacts/evaluation/SCR-PC-BASE-001 --screw-latency artifacts/evaluation/SCR-PC-BASE-001-latency/latency.json --output artifacts/evaluation/patchcore-category-comparison
+```
+
+| Validation | Bottle | Metal Nut | Screw |
+|---|---:|---:|---:|
+| Image AUROC | 1.0000 | 0.9722 | 0.9767 |
+| Pixel AUROC | 0.9839 | 0.9874 | 0.9887 |
+| Pixel AP | 0.6672 | 0.8960 | 0.2960 |
+| Pixel F1 | 0.6779 | 0.8399 | 0.3522 |
+
+Screw has much smaller defects after resize and lower pixel AP/F1 even with high pixel AUROC. This is a validation observation; defect size, class balance and category properties differ. See the full comparison in artifacts/evaluation/patchcore-category-comparison/.
 
 ## PaDiM comparison
 
